@@ -1,0 +1,15 @@
+services:
+  bolvaani:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      # Optional. Without a key the app uses its built-in rule-based parser.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
+    volumes:
+      - bolvaani-data:/data
+    restart: unless-stopped
+
+volumes:
+  bolvaani-data:

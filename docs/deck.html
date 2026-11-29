@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BolVaani Anganwadi – Pitch Deck</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", "Nirmala UI", "Noto Sans", "Noto Sans Devanagari", Arial, sans-serif; color: #1d2523; }
+  .slide { width: 1280px; height: 720px; padding: 56px 72px; position: relative; overflow: hidden; page-break-after: always;
+    background: #f6f3ec; display: flex; flex-direction: column; }
+  .slide:last-child { page-break-after: auto; }
+  .kicker { color: #e0782a; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: 15px; margin: 0 0 10px; }
+  h1 { font-size: 54px; margin: 0 0 14px; line-height: 1.08; color: #0f6b5c; }
+  h2 { font-size: 38px; margin: 0 0 22px; line-height: 1.15; color: #0f6b5c; }
+  h3 { font-size: 21px; margin: 0 0 8px; color: #1d2523; }
+  p, li { font-size: 20px; line-height: 1.45; }
+  ul { margin: 0; padding-left: 24px; } li { margin: 0 0 8px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; flex: 1; }
+  .cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .box { background: #fff; border: 1px solid #e3ddd0; border-radius: 16px; padding: 20px 22px; }
+  .box p, .box li { font-size: 18px; }
+  .big { font-size: 46px; font-weight: 800; color: #0f6b5c; line-height: 1; margin: 0 0 6px; }
+  .quote { font-size: 26px; background: #fff; border-left: 8px solid #e0782a; padding: 18px 24px; border-radius: 12px; margin: 10px 0 18px; }
+  .muted { color: #5d6b67; } .small { font-size: 15px !important; }
+  .foot { position: absolute; bottom: 22px; left: 72px; right: 72px; display: flex; justify-content: space-between; font-size: 13px; color: #5d6b67; }
+  table { border-collapse: collapse; width: 100%; font-size: 16.5px; background: #fff; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e3ddd0; vertical-align: top; }
+  th { background: #0f6b5c; color: #fff; font-weight: 600; }
+  .cover { background: #0f6b5c; color: #f6f3ec; justify-content: center; }
+  .cover h1 { color: #fff; font-size: 64px; } .cover .kicker { color: #f2b27c; }
+  .cover p { font-size: 26px; max-width: 900px; }
+  .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin: 8px 0 18px; }
+  .step { background: #fff; border: 1px solid #e3ddd0; border-radius: 14px; padding: 14px; font-size: 16.5px; line-height: 1.35; }
+  .step b { display: block; color: #e0782a; font-size: 14px; margin-bottom: 4px; }
+  .tag { display: inline-block; background: #fff2d6; color: #9a6200; border-radius: 99px; padding: 2px 10px; font-size: 15px; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<!-- 1 -->
+<section class="slide cover">
+  <p class="kicker">India Runs on Voice · Healthcare access</p>
+  <h1>BolVaani Anganwadi</h1>
+  <p><b>Bolo, register apne aap bharega.</b> A voice-first assistant that turns an Anganwadi worker's spoken note into structured nutrition and immunisation records, in her own language.</p>
+  <p class="small" style="margin-top:40px;opacity:.85">Team BolVaani · Siddhi Tapase · Aditi Dhamankar · Vineet Shah</p>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <p class="kicker">The problem</p>
+  <h2>India's child-nutrition system runs on one woman's paperwork</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><b>14,02,248 Anganwadi centres</b> and <b>9.15 crore beneficiaries</b> are registered on the Poshan Tracker app (Sept 2025).</li>
+        <li>Each centre is run by one Anganwadi worker, often with a single helper. She weighs children, checks pregnant women, tracks vaccines, hands out take-home ration and visits homes.</li>
+        <li>Every task is written twice: in paper registers, and again by typing into an app — often at night, from memory.</li>
+      </ul>
+    </div>
+    <div>
+      <ul>
+        <li>The app is built around <b>typing into forms</b>. Many workers are more at ease speaking Bhojpuri or Marathi than typing Hindi or English, on basic phones.</li>
+        <li>Late or wrong entries have a cost: when a child's weight is recorded late or wrongly, a malnourished child can go unnoticed for weeks.</li>
+        <li>Around <b>8 crore children</b> are monitored for growth every month — every one of those measurements passes through a worker's hands and a form.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Sources: PIB (17 Sep 2025; Year-End Review 2025, MoWCD)</span><span>2</span></div>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <p class="kicker">Our users</p>
+  <h2>Who we build for</h2>
+  <div class="cols3">
+    <div class="box"><h3>Anganwadi worker (primary)</h3><p>Woman, often 30–55, village-based, low-end Android phone, patchy internet. Speaks Hindi, Marathi or Bhojpuri; mixes in English words like "weight", "vaccine", "ration". Hands busy with a baby on the scale and a queue at the door.</p></div>
+    <div class="box"><h3>Supervisor / CDPO</h3><p>Oversees a cluster of centres. Today waits for monthly paper reports to know which child is underweight or which vaccine is overdue. Needs a trustworthy, read-only view.</p></div>
+    <div class="box"><h3>Children &amp; mothers</h3><p>Children under six and pregnant and lactating women. They benefit indirectly: accurate, same-day records mean growth faltering and missed vaccines are caught early.</p></div>
+  </div>
+  <p style="margin-top:24px"><b>Why voice is the main way in, not a feature:</b> the worker already describes her work out loud every day — to mothers, to her supervisor. Her hands and eyes are busy during the visit. Speaking in her own language is faster than navigating forms, and works for workers who are not confident typists.</p>
+  <div class="foot"><span>BolVaani Anganwadi</span><span>3</span></div>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <p class="kicker">The solution</p>
+  <h2>She speaks once. The registers fill themselves.</h2>
+  <div class="quote">"Sunita ki beti Pari, 2 saal, vazan 8.5 kilo, aaj MR ka teeka laga, agle mahine ration lena hai."</div>
+  <div class="flow">
+    <div class="step"><b>1 · LISTEN</b>Hold-to-speak mic in Hindi, Marathi or English; Devanagari or Hinglish; live noise meter.</div>
+    <div class="step"><b>2 · UNDERSTAND</b>Extracts child, guardian, age, weight, height, vaccine, ration, follow-up. Matches the right beneficiary.</div>
+    <div class="step"><b>3 · READ BACK</b>"Pari, Sunita ki beti, 2 saal. Vazan 8.5 kilo. MR teeka aaj. Sahi hai?" She says "haan" or corrects one field.</div>
+    <div class="step"><b>4 · RECORD</b>Writes to Growth, Immunisation, Ration and Home-visit registers; resolves the dose (MR-2).</div>
+    <div class="step"><b>5 · FLAG</b>WHO weight-for-age z-score: Pari is −2.5 SD → flagged for supervisor review, never a diagnosis.</div>
+  </div>
+  <p>Voice questions work too: <b>"Is hafte kiska teeka baaki hai?"</b> → "3 bachon ka teeka baaki hai: Pari, Riya aur Arjun." &nbsp;·&nbsp; <b>"pichli entry hatao"</b> undoes a mistake.</p>
+  <div class="foot"><span>BolVaani Anganwadi</span><span>4</span></div>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <p class="kicker">Working prototype (Round 2 build)</p>
+  <h2>What runs today with <code>docker compose up</code>, no keys</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><b>Voice flow end to end:</b> speak → interpret → spoken read-back → hands-free "haan" → saved.</li>
+        <li><b>Three languages</b> for UI and spoken replies: Hindi, Marathi, English. Parses Devanagari digits, number words and fractions (saadhe, dedh, dhai, साढ़े, अडीच).</li>
+        <li><b>Growth check</b> on official WHO Child Growth Standards LMS tables, by sex and exact age; unit-tested against published cut-offs.</li>
+        <li><b>Registers:</b> Growth, Immunisation, Ration, Women, Home visits. <b>Supervisor dashboard:</b> entries per centre per day, flagged children, overdue vaccines.</li>
+      </ul>
+    </div>
+    <div>
+      <ul>
+        <li><b>Works without any API key</b> via a rule-based parser; optional Claude extraction when a key is set, with automatic fallback.</li>
+        <li><b>Offline-first:</b> app shell cached; raw audio kept when offline; confirmed entries queue in an outbox and sync with idempotent IDs.</li>
+        <li><b>20 synthetic beneficiaries</b> seeded so the demo works immediately; consent screen; delete-my-data button.</li>
+        <li><b>27 automated tests</b> covering parsing, WHO z-scores, schedule and the full API flow.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Stack: Python standard library + SQLite server · PWA (vanilla JS, Web Speech API, IndexedDB, service worker)</span><span>5</span></div>
+</section>
+
+<!-- 6 -->
+<section class="slide">
+  <p class="kicker">When things go wrong</p>
+  <h2>Designed for noisy centres, accents and mixed language</h2>
+  <table>
+    <tr><th style="width:26%">Situation</th><th>What BolVaani does</th></tr>
+    <tr><td>Crying children, crowd noise</td><td>Live level meter; recogniser confidence below 0.7 → "Awaaz saaf nahi aayi, kripya phir se boliye." Nothing low-confidence is saved without confirmation.</td></tr>
+    <tr><td>Misheard number</td><td>Weight and height always read back. Unrealistic values (e.g. 25 kg for a 2-year-old, or beyond ±5 SD) → "Vazan 25 kilo bola? Kripya dobara batayein."</td></tr>
+    <tr><td>Mixed language, two scripts</td><td>Accepts Hinglish and Devanagari in one sentence; replies in the worker's chosen language.</td></tr>
+    <tr><td>Same name twice</td><td>Fuzzy name match in both scripts; guardian name disambiguates; otherwise "Pehla ya doosra?" with guardian and age.</td></tr>
+    <tr><td>Missing detail / new child</td><td>Asks only for the missing field ("Pari ka vazan kitna hai?"); unknown name → "Naya bachcha jodna hai?"</td></tr>
+    <tr><td>Wrong save</td><td>"pichli entry hatao" removes the last entry within 5 minutes.</td></tr>
+    <tr><td>No internet</td><td>Audio and entries kept on the phone, marked Pending sync; nothing silently discarded. Alert wording never claims a notification was sent when offline.</td></tr>
+  </table>
+  <div class="foot"><span>BolVaani Anganwadi</span><span>6</span></div>
+</section>
+
+<!-- 7 -->
+<section class="slide">
+  <p class="kicker">Addressable market</p>
+  <h2>A national programme with a ready budget line</h2>
+  <div class="cols3" style="margin-bottom:22px">
+    <div class="box"><p class="big">14.02 lakh</p><p>Anganwadi centres on Poshan Tracker — each with one worker who records daily (PIB, Sept 2025).</p></div>
+    <div class="box"><p class="big">9.15 crore</p><p>registered beneficiaries: children 0–6, pregnant and lactating women (PIB, Sept 2025).</p></div>
+    <div class="box"><p class="big">₹21,960 cr</p><p>Saksham Anganwadi &amp; Poshan 2.0 budget estimate, 2025-26 — 82% of the Ministry of WCD's budget (PRS).</p></div>
+  </div>
+  <ul>
+    <li><b>Buyer:</b> state Women &amp; Child Development departments and the Ministry of WCD (Poshan 2.0 already funds smartphones and Poshan Tracker for workers).</li>
+    <li><b>Serviceable entry market:</b> Hindi- and Marathi-speaking states (Uttar Pradesh, Bihar, Madhya Pradesh, Rajasthan, Maharashtra and others) — our MVP languages.</li>
+    <li><b>Adjacent users, same engine:</b> ASHA workers and ANMs (home visits, antenatal records) and mid-day-meal and school health registers.</li>
+  </ul>
+  <div class="foot"><span>Sources: PIB 17 Sep 2025; PRS India, Demand for Grants 2025-26: Women and Child Development</span><span>7</span></div>
+</section>
+
+<!-- 8 -->
+<section class="slide">
+  <p class="kicker">Third-party dependencies</p>
+  <h2>What we rely on, what it costs, what could break</h2>
+  <table>
+    <tr><th style="width:20%">Dependency</th><th style="width:17%">Role</th><th style="width:22%">Cost</th><th>Availability risk &amp; mitigation</th></tr>
+    <tr><td>Browser Web Speech API (Chrome / Edge)</td><td>Speech-to-text in the prototype</td><td>Free to us</td><td>Sends audio to the browser vendor's speech service; needs internet; not available in Firefox; vendor can change it. → Typing fallback today; server-side Indian STT in pilot.</td></tr>
+    <tr><td>Sarvam AI STT (pilot plan)</td><td>Indian-language STT, 22+ languages</td><td>₹30 per hour of audio (published rate)</td><td>Single vendor; pricing may change. → Keep the STT layer swappable; evaluate government Bhashini as an alternative.</td></tr>
+    <tr><td>Anthropic Claude API (optional)</td><td>Extraction from messy speech</td><td>Haiku 5.5: $0.10 / $0.50 per M tokens; Opus 5.5: $4 / $20</td><td>Off by default; network and rate limits. → Rule-based parser always available as fallback; data minimised to the transcript only.</td></tr>
+    <tr><td>Device text-to-speech</td><td>Spoken read-back</td><td>Free</td><td>Marathi voice missing on some phones. → Falls back to Hindi voice; on-screen card always shown.</td></tr>
+    <tr><td>WHO Child Growth Standards</td><td>z-score reference</td><td>Free, public</td><td>None at runtime — tables bundled offline.</td></tr>
+    <tr><td>Poshan Tracker</td><td>System of record</td><td>—</td><td>No public write API; integration needs government authorisation. → Data model kept compatible; pilot runs alongside.</td></tr>
+  </table>
+  <div class="foot"><span>Prices: Sarvam API pricing page; Anthropic model pricing (Nov 2026)</span><span>8</span></div>
+</section>
+
+<!-- 9 -->
+<section class="slide">
+  <p class="kicker">Unit economics (estimate)</p>
+  <h2>About ₹70 per worker per month at full speech + AI</h2>
+  <div class="cols">
+    <div>
+      <table>
+        <tr><th>Assumption (ours, to validate in pilot)</th><th>Value</th></tr>
+        <tr><td>Voice entries per worker per day</td><td>30</td></tr>
+        <tr><td>Audio per entry (incl. confirmation)</td><td>10 seconds</td></tr>
+        <tr><td>Working days per month</td><td>25</td></tr>
+        <tr><td>Audio per worker per month</td><td>~2.1 hours</td></tr>
+        <tr><td>STT at ₹30/hour</td><td>~₹62</td></tr>
+        <tr><td>Extraction, Haiku-class model (~600 in / 150 out tokens per entry)</td><td>~$0.10 ≈ ₹9</td></tr>
+        <tr><td><b>Total per worker per month</b></td><td><b>~₹71</b></td></tr>
+      </table>
+    </div>
+    <div>
+      <ul>
+        <li>National scale (14.02 lakh workers): ~₹120 crore a year — about 0.5% of the Poshan 2.0 budget, before volume discounts.</li>
+        <li>The rule-based parser costs nothing to run; AI extraction is only needed for messy speech, so real cost can be lower.</li>
+        <li>Value side: if a worker saves even 30 minutes a day of record-keeping, that is ~12 hours a month returned to children and mothers.</li>
+        <li>These are estimates. The pilot measures real entries per day and audio length.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>BolVaani Anganwadi</span><span>9</span></div>
+</section>
+
+<!-- 10 -->
+<section class="slide">
+  <p class="kicker">Go-to-market</p>
+  <h2>Pilot one block, prove it, then scale through states</h2>
+  <div class="cols3">
+    <div class="box"><h3>1 · Pilot (8 weeks)</h3><p>One block, 15 centres, 15 workers and their supervisor, with a district WCD office or an NGO already training Anganwadi workers. Runs alongside existing registers — no replacement risk.</p></div>
+    <div class="box"><h3>2 · Prove</h3><p>Targets vs. the 4 weeks before: record-keeping time cut ≥50%; ≥95% of confirmed entries match supervisor spot-checks; ≥80% recorded same day; ≥70% of flagged children reviewed within 7 days; ≥10 of 15 workers still using voice in week 8.</p></div>
+    <div class="box"><h3>3 · Scale</h3><p>State WCD procurement (per-worker licence or STT pass-through), CSR and nutrition-NGO funding for districts, then an authorised Poshan Tracker integration so entries flow straight in. Add Bengali, Tamil, Telugu.</p></div>
+  </div>
+  <p style="margin-top:22px"><b>Adoption levers:</b> training in the monthly sector meeting, a 2-minute voice tutorial in the worker's language, supervisor dashboard as the pull, and zero extra hardware — it runs on the phones Poshan 2.0 already provides.</p>
+  <div class="foot"><span>BolVaani Anganwadi</span><span>10</span></div>
+</section>
+
+<!-- 11 -->
+<section class="slide">
+  <p class="kicker">Risks, stated honestly</p>
+  <h2>What could stop this, and what we do about it</h2>
+  <div class="cols">
+    <div>
+      <h3>Speech recognition in the real world</h3>
+      <p>Strong dialects, rural accents, noisy centres and code-mixed speech can produce a wrong number or a false alert. → Every entry is read back and confirmed; low-confidence audio is rejected; values are range-checked; flags are prompts for human review, never a diagnosis.</p>
+      <h3>Privacy of child and maternal data</h3>
+      <p>→ Explicit consent before recording, data minimisation, local delete option, read-only supervisor access, synthetic data in all demos, and a DPDP Act-aligned data agreement before any real pilot.</p>
+    </div>
+    <div>
+      <h3>"Another app" fatigue</h3>
+      <p>Workers already juggle Poshan Tracker. Until an authorised integration exists, BolVaani must save time on its own or it will be dropped. → Pilot measures time saved first; integration is the scale milestone.</p>
+      <h3>Connectivity</h3>
+      <p>Patchy internet delays processing. → Offline audio and outbox queue mean nothing is lost; on-device recognition is on the roadmap.</p>
+    </div>
+  </div>
+  <div class="foot"><span>BolVaani Anganwadi</span><span>11</span></div>
+</section>
+
+<!-- 12 -->
+<section class="slide">
+  <p class="kicker">Roadmap · Round 3 and beyond</p>
+  <h2>Next steps</h2>
+  <div class="cols">
+    <ul>
+      <li>Server-side Indian-language STT (Sarvam / Bhashini) so offline audio is transcribed automatically.</li>
+      <li>Accent and dialect evaluation set recorded with consenting volunteers; measure word and field accuracy per language.</li>
+      <li>Growth charts, CSV/PDF register export, supervisor review workflow.</li>
+    </ul>
+    <ul>
+      <li>Bengali, Tamil and Telugu.</li>
+      <li>On-device recognition for fully offline use.</li>
+      <li>Authorised Poshan Tracker integration.</li>
+      <li>Same engine for ASHA home-visit records.</li>
+    </ul>
+  </div>
+  <div class="quote" style="margin-top:auto">Let Anganwadi workers spend less time managing registers and more time caring for mothers and children.</div>
+  <div class="foot"><span>Team BolVaani · Siddhi Tapase · Aditi Dhamankar · Vineet Shah</span><span>12</span></div>
+</section>
+
+<!-- 13 -->
+<section class="slide">
+  <p class="kicker">Sources</p>
+  <h2>References</h2>
+  <ul class="small">
+    <li class="small">PIB, Ministry of Women and Child Development (17 Sep 2025): 14,02,248 Anganwadi Centres and 9,14,75,640 eligible beneficiaries registered on Poshan Tracker.</li>
+    <li class="small">PIB, Year-End Review 2025, Ministry of Women and Child Development: over 9 crore beneficiaries registered; around 8 crore children monitored monthly for growth.</li>
+    <li class="small">PRS Legislative Research, Demand for Grants 2025-26 Analysis: Women and Child Development — Saksham Anganwadi and Poshan 2.0 allocated ₹21,960 crore, 82% of the Ministry's budget.</li>
+    <li class="small">Sarvam AI API pricing: Speech to Text ₹30 per hour of audio.</li>
+    <li class="small">Anthropic model pricing (Nov 2026): Claude Haiku 5.5 $0.10 / $0.50, Claude Opus 5.5 $4 / $20 per million input / output tokens.</li>
+    <li class="small">World Health Organization, Child Growth Standards (2006), weight-for-age LMS tables, 0–60 months.</li>
+    <li class="small">Ministry of Health and Family Welfare, Universal Immunisation Programme schedule (simplified in the prototype).</li>
+  </ul>
+  <p class="small muted" style="margin-top:20px">All beneficiary data in the prototype and demo video is synthetic. Unit-economics figures are team estimates based on stated assumptions.</p>
+  <div class="foot"><span>BolVaani Anganwadi</span><span>13</span></div>
+</section>
+
+</body>
+</html>

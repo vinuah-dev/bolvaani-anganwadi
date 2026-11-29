@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f6b5c">
+  <title>BolVaani Anganwadi</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/icon.svg" alt="" width="34" height="34">
+      <div>
+        <h1 data-t="title">BolVaani Anganwadi</h1>
+        <p class="tagline" data-t="tagline"></p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="netBadge" class="badge"></span>
+      <select id="langSelect" aria-label="Language">
+        <option value="hi">हिंदी</option>
+        <option value="mr">मराठी</option>
+        <option value="en">English</option>
+      </select>
+      <button id="settingsBtn" class="icon-btn" aria-label="Settings">⚙</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- SPEAK -->
+    <section id="view-home" class="view active">
+      <div class="mic-zone">
+        <button id="micBtn" class="mic" aria-label="Hold to speak">
+          <svg viewBox="0 0 24 24" width="56" height="56" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
+        </button>
+        <p id="micHint" class="mic-hint" data-t="holdToSpeak"></p>
+        <div class="meter" aria-hidden="true"><div id="meterBar"></div></div>
+        <p id="transcript" class="transcript"></p>
+      </div>
+
+      <div id="reply" class="reply hidden" role="status" aria-live="polite"></div>
+
+      <div id="card" class="card confirm hidden"></div>
+      <div id="choices" class="choices hidden"></div>
+
+      <form id="typeForm" class="type-form">
+        <input id="typeInput" autocomplete="off" data-tp="typeInstead">
+        <button type="submit" data-t="send"></button>
+      </form>
+      <p class="example" data-t="example"></p>
+
+      <div class="quick">
+        <button class="chip" data-ask="askDueSpoken" data-t="askDue"></button>
+        <button class="chip" data-ask="askFlagsSpoken" data-t="askFlags"></button>
+      </div>
+
+      <div id="offlineBox" class="card hidden">
+        <h3 data-t="recordings"></h3>
+        <p class="muted" data-t="recordingsHelp"></p>
+        <ul id="recList" class="plain"></ul>
+      </div>
+      <div id="outboxBox" class="card hidden">
+        <h3><span data-t="outbox"></span> <span id="outboxCount" class="badge warn"></span></h3>
+        <ul id="outboxList" class="plain"></ul>
+      </div>
+
+      <div class="card">
+        <h3 data-t="dueThisWeek"></h3>
+        <div id="dueList"></div>
+      </div>
+    </section>
+
+    <!-- BENEFICIARIES -->
+    <section id="view-people" class="view">
+      <div class="search-row">
+        <input id="searchInput" data-tp="search" autocomplete="off">
+        <button id="searchMic" class="icon-btn" aria-label="Voice search">🎙</button>
+      </div>
+      <div id="peopleList" class="people"></div>
+      <div id="personDetail" class="card hidden"></div>
+    </section>
+
+    <!-- REGISTERS -->
+    <section id="view-registers" class="view">
+      <div class="seg" id="regTabs">
+        <button data-reg="growth" data-t="rGrowth" class="on"></button>
+        <button data-reg="immunisation" data-t="rImm"></button>
+        <button data-reg="ration" data-t="rRation"></button>
+        <button data-reg="women" data-t="rWomen"></button>
+        <button data-reg="visits" data-t="rVisits"></button>
+      </div>
+      <div class="table-wrap"><table id="regTable"></table></div>
+    </section>
+
+    <!-- SUPERVISOR -->
+    <section id="view-supervisor" class="view">
+      <p class="pill" data-t="readOnly"></p>
+      <div id="kpis" class="kpis"></div>
+      <div class="card"><h3 data-t="entriesPerDay"></h3><div id="perDay"></div></div>
+      <div class="card"><h3 data-t="flaggedList"></h3><p class="muted small" data-t="flagNote"></p><div id="flagTable" class="table-wrap"></div></div>
+      <div class="card"><h3 data-t="overdueList"></h3><div id="overdueTable" class="table-wrap"></div></div>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <button data-view="home" class="on"><span>🎙</span><b data-t="navHome"></b></button>
+    <button data-view="people"><span>👶</span><b data-t="navPeople"></b></button>
+    <button data-view="registers"><span>📒</span><b data-t="navRegisters"></b></button>
+    <button data-view="supervisor"><span>📊</span><b data-t="navSupervisor"></b></button>
+  </nav>
+
+  <dialog id="consent">
+    <h2 data-t="consentTitle"></h2>
+    <p data-t="consentBody"></p>
+    <p class="muted small" id="engineNote"></p>
+    <button id="consentOk" class="primary" data-t="consentAgree"></button>
+  </dialog>
+
+  <dialog id="settings">
+    <h2 data-t="settings"></h2>
+    <p class="muted small" id="engineNote2"></p>
+    <p class="muted small" data-t="syntheticNote"></p>
+    <button id="deleteLocal" class="danger" data-t="deleteLocal"></button>
+    <button id="resetDemo" data-t="resetDemo"></button>
+    <button id="closeSettings" class="primary">OK</button>
+  </dialog>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/i18n.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

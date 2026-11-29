@@ -1,0 +1,2 @@
+# Optional: only used when ANTHROPIC_API_KEY is set. The server itself is standard-library Python.
+anthropic>=2.8,<3
