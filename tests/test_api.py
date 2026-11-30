@@ -115,6 +115,29 @@ class FlowTests(unittest.TestCase):
         self.assertTrue(r2.get("created"))
         self.assertEqual(r2["state"], "confirming")
 
+    def test_new_child_devanagari_name_kept(self):
+        r = say("सीमा की बेटी तारा 8 महीने वजन 7.5 किलो")
+        self.assertEqual(r["state"], "new")
+        r2 = say("हाँ", "new", r["pending"])
+        self.assertEqual(r2["beneficiary"]["name_local"], "तारा")
+        self.assertEqual(r2["beneficiary"]["guardian_local"], "सीमा")
+
+    def test_follow_up_and_manual_edit_preview(self):
+        r = say("Sunita ki beti Pari, vazan 8.5 kilo, aaj MR ka teeka laga, agle mahine ration lena hai")
+        fu = r["follow_up"]
+        self.assertNotIn("MR-2", fu["pending_doses"])           # given today
+        self.assertIn("DPT booster-1", fu["pending_doses"])     # still missed
+        self.assertEqual(fu["next_dose"], "DPT booster-2")
+        self.assertIsNotNone(fu["ration_next"])
+        bid = r["pending"]["beneficiary_id"]
+        fields = dict(r["pending"]["fields"], weight_kg=10.5, height_cm=84)
+        p = call("/api/preview", {"beneficiary_id": bid, "fields": fields, "lang": "hi"})
+        self.assertEqual(p["preview"]["flag"], "normal")
+        self.assertEqual(p["problems"], [])
+        self.assertEqual(call("/api/preview", {"beneficiary_id": bid, "fields": dict(fields, weight_kg=85)})["problems"],
+                         ["weight_kg"])
+        self.assertIn("follow_up", call(f"/api/beneficiaries/{bid}"))
+
     def test_queries(self):
         self.assertEqual(say("Is hafte kiska teeka baaki hai?")["intent"], "query_due")
         self.assertIn("टीका", say("इस हफ्ते किसका टीका बाकी है")["reply"])

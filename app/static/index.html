@@ -111,6 +111,7 @@
               </div>
               <div class="mic-status">
                 <span id="micHint" class="status-pill" data-t="holdToSpeak"></span>
+                <p class="consent-hint" id="consentHint"><svg><use href="#i-shield"/></svg><span data-t="consentHint"></span></p>
                 <div class="wave" id="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
                 <p id="transcript" class="transcript"></p>
               </div>
@@ -136,7 +137,16 @@
             </div>
 
             <div class="side-col">
+              <div class="panel-head bare"><h3 data-t="overview"></h3></div>
               <div class="mini-kpis" id="todayKpis"></div>
+
+              <div class="panel-head bare"><h3 data-t="quickActions"></h3></div>
+              <div class="qa-grid">
+                <button class="qa" data-go="people"><svg><use href="#i-users"/></svg><span data-t="navPeople"></span></button>
+                <button class="qa" data-go="registers"><svg><use href="#i-book"/></svg><span data-t="navRegisters"></span></button>
+                <button class="qa" data-go="followups"><svg><use href="#i-calendar"/></svg><span data-t="followUps"></span></button>
+                <button class="qa" data-go="supervisor"><svg><use href="#i-chart"/></svg><span data-t="navSupervisor"></span></button>
+              </div>
 
               <div id="offlineBox" class="panel hidden">
                 <div class="panel-head"><h3><svg><use href="#i-wifi-off"/></svg><span data-t="recordings"></span></h3></div>
@@ -148,8 +158,9 @@
                 <ul id="outboxList" class="list"></ul>
               </div>
 
-              <div class="panel">
+              <div class="panel" id="duePanel">
                 <div class="panel-head"><h3><svg><use href="#i-calendar"/></svg><span data-t="dueThisWeek"></span></h3></div>
+                <div id="reweighList"></div>
                 <div id="dueList"></div>
               </div>
             </div>

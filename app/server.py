@@ -1,6 +1,7 @@
 """BolVaani Anganwadi server: standard-library HTTP server, JSON API and static PWA."""
 import json
 import mimetypes
+from datetime import date, timedelta
 import os
 import sys
 import threading
@@ -14,6 +15,7 @@ import growth  # noqa: E402
 import llm  # noqa: E402
 import parser  # noqa: E402
 import replies  # noqa: E402
+import schedule  # noqa: E402
 
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 CONN = None
@@ -43,6 +45,10 @@ def _extract(text):
     return merged, source
 
 
+def _devanagari(s):
+    return any("ऀ" <= ch <= "ॿ" for ch in s or "")
+
+
 def _merge(base, new):
     out = dict(base or EMPTY_FIELDS)
     for k, v in new.items():
@@ -63,6 +69,24 @@ def _preview(b, fields):
     sd3, sd2 = growth.cutoffs(b.get("sex") or fields.get("sex"), age)
     return {"z_score": z, "flag": growth.classify(z), "minus2sd_kg": sd2, "minus3sd_kg": sd3,
             "age_approx": bool(b.get("dob_approx")) or not b.get("dob")}
+
+
+def _follow_up(b, fields=None):
+    """What is due next for this beneficiary, counting the doses in the entry being confirmed."""
+    fields = fields or {}
+    today = date.today()
+    out = {"next_visit": (today + timedelta(days=30)).isoformat(), "pending_doses": [], "next_dose": None,
+           "next_dose_date": None, "ration_next": None}
+    if fields.get("ration_given") or fields.get("ration_next_month"):
+        out["ration_next"] = (today.replace(day=1) + timedelta(days=32)).replace(day=1).isoformat()
+    if b.get("type") == "child" and b.get("dob"):
+        given = set(b.get("vaccines_given") or [])
+        given |= set(schedule.resolve_doses(fields.get("vaccines_given") or [], given))
+        pending, upcoming = schedule.follow_up(b["dob"], given, today)
+        out["pending_doses"] = pending
+        if upcoming:
+            out["next_dose"], out["next_dose_date"] = upcoming
+    return out
 
 
 def _continue(b, fields, lang, transcript, source):
@@ -91,7 +115,26 @@ def _continue(b, fields, lang, transcript, source):
         return {"state": "asking", "reply": replies.ask_repeat_value(w, "weight_kg", lang), "pending": pending,
                 "beneficiary": b}
     return {"state": "confirming", "reply": replies.readback(b, fields, lang), "pending": pending,
-            "beneficiary": b, "preview": _preview(b, fields)}
+            "beneficiary": b, "preview": _preview(b, fields), "follow_up": _follow_up(b, fields)}
+
+
+def preview(body):
+    """Re-check fields the worker edited by hand on the confirmation card (nothing is saved)."""
+    b = db.get_beneficiary(CONN, int(body.get("beneficiary_id") or 0))
+    if not b:
+        raise ValueError("unknown beneficiary")
+    fields = dict(EMPTY_FIELDS)
+    fields.update({k: v for k, v in (body.get("fields") or {}).items() if k in EMPTY_FIELDS})
+    problems = []
+    w, h = fields.get("weight_kg"), fields.get("height_cm")
+    if w is not None:
+        lo, hi = (0.5, 40) if b["type"] == "child" else (30, 120)
+        if not lo <= w <= hi:
+            problems.append("weight_kg")
+    if h is not None and b["type"] == "child" and not 40 <= h <= 130:
+        problems.append("height_cm")
+    return {"fields": fields, "preview": _preview(b, fields), "follow_up": _follow_up(b, fields),
+            "problems": problems, "readback": replies.readback(b, fields, _lang(body.get("lang")))}
 
 
 def interpret(body):
@@ -125,7 +168,7 @@ def interpret(body):
             return out
         if it == "reject":
             out.update(state="confirming", reply=replies.cancelled(lang), pending=pending, beneficiary=b,
-                       preview=_preview(b, pending["fields"]))
+                       preview=_preview(b, pending["fields"]), follow_up=_follow_up(b, pending["fields"]))
             return out
         words = text.split(None, 1)
         new_fields, source = _extract(words[1] if it == "correction" and len(words) > 1 else text)
@@ -149,9 +192,9 @@ def interpret(body):
         if it == "confirm":
             f = pending["proposed"]
             name = f.get("beneficiary_name") or "?"
-            local = name if any("à¤€" <= ch <= "à¥¿" for ch in name) else None
+            local = name if _devanagari(name) else None
             g = f.get("guardian_name")
-            g_local = g if g and any("à¤€" <= ch <= "à¥¿" for ch in g) else None
+            g_local = g if g and _devanagari(g) else None
             b = db.add_beneficiary(CONN, name.title() if not local else name, g.title() if g and not g_local else g,
                                    f.get("sex"), f.get("age_months"), f.get("type") or "child",
                                    name_local=local, guardian_local=g_local,
@@ -248,6 +291,8 @@ class Handler(BaseHTTPRequestHandler):
                     if not body.get("beneficiary_id"):
                         return self._json({"error": "beneficiary_id required"}, 400)
                     return self._json(save_entry(body))
+                if path == "/api/preview":
+                    return self._json(preview(body))
                 if path == "/api/undo":
                     e = db.undo_last(CONN)
                     return self._json({"undone": e, "reply": replies.undone(e, _lang(body.get("lang")))})
@@ -272,6 +317,7 @@ class Handler(BaseHTTPRequestHandler):
             if not b:
                 return self._json({"error": "not found"}, 404)
             b["history"] = db.history(CONN, b["id"])
+            b["follow_up"] = _follow_up(b)
             return self._json(b)
         if path == "/api/due":
             return self._json(db.due_this_week(CONN))

@@ -340,6 +340,8 @@
     S.beneficiary = r.beneficiary || null; S.preview = r.preview || null;
     if (r.state === "save") return saveEntry();
     if (r.created) toast(T().created);
+    S.editing = false;
+    if (r.state === "idle") S.edited = false;
     renderCard(r);
     renderChoices(r);
     setReply(r.reply);
@@ -353,7 +355,7 @@
     const p = S.pending, b = S.beneficiary;
     const body = {
       beneficiary_id: p.beneficiary_id, fields: p.fields, transcript: p.transcript, lang: S.lang,
-      source: p.source || "rules", client_id: (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`),
+      source: (p.source || "rules") + (S.edited ? "+edit" : ""), client_id: (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`),
       recorded_at: p.recorded_at ? localIso(new Date(p.recorded_at)) : localIso(),
     };
     const preview = S.preview;
@@ -375,6 +377,7 @@
 
   function resetConvo() {
     S.state = "idle"; S.pending = {}; S.beneficiary = null; S.preview = null; S.autoListens = 0;
+    S.editing = false; S.edited = false; S.card = null;
     $("#card").classList.add("hidden"); $("#choices").classList.add("hidden");
     setHint(T().holdToSpeak);
   }
@@ -416,21 +419,57 @@
     </div>`;
   }
 
+  const FAMILIES = ["BCG", "OPV", "Hep B", "Penta", "Rota", "IPV", "MR", "Vitamin A", "DPT"];
+  const genderText = (s) => (s === "F" ? T().girl : s === "M" ? T().boy : "");
+
+  function followUpHtml(fu) {
+    if (!fu) return "";
+    const rows = [];
+    if (fu.pending_doses && fu.pending_doses.length) rows.push(["alert", T().pendingDoses, fu.pending_doses.map((d) => `<span class="tag over">${esc(d)}</span>`).join(" ")]);
+    if (fu.next_dose) rows.push(["syringe", T().nextDose, `<span class="tag neutral">${esc(fu.next_dose)}</span> ${fmtDate(fu.next_dose_date, false)}`]);
+    if (fu.next_visit) rows.push(["scale", T().nextVisit, fmtDate(fu.next_visit, false)]);
+    if (fu.ration_next) rows.push(["bowl", T().ration, fmtDate(fu.ration_next, false)]);
+    if (!rows.length) return "";
+    return `<div class="followup"><h4>${icon("calendar")}${esc(T().nextFollowUp)}</h4>
+      ${rows.map(([ic, k, v]) => `<div class="fu-row"><span class="k">${icon(ic)}${esc(k)}</span><span class="v">${v}</span></div>`).join("")}</div>`;
+  }
+
+  function editFormHtml(b, f) {
+    const given = new Set(f.vaccines_given || []);
+    const num = (v) => (v == null ? "" : esc(v));
+    return `<form class="edit-form" id="editForm" novalidate>
+      <label>${esc(T().weight)} (kg)<input name="weight_kg" type="number" inputmode="decimal" step="0.1" min="0" value="${num(f.weight_kg)}"></label>
+      ${b.type === "child" ? `<label>${esc(T().height)} (cm)<input name="height_cm" type="number" inputmode="decimal" step="0.5" min="0" value="${num(f.height_cm)}"></label>` : ""}
+      ${b.type === "child" ? `<fieldset class="full"><legend>${esc(T().vaccinesToday)}</legend><div class="vchips">
+        ${FAMILIES.map((v) => `<label class="vchip"><input type="checkbox" name="vac" value="${esc(v)}" ${given.has(v) ? "checked" : ""}><span>${esc(v)}</span></label>`).join("")}</div></fieldset>` : ""}
+      <label class="check full"><input type="checkbox" name="ration_given" ${f.ration_given ? "checked" : ""}> ${esc(T().rationToday)}</label>
+      <label class="check full"><input type="checkbox" name="ration_next_month" ${f.ration_next_month ? "checked" : ""}> ${esc(T().rationNext)}</label>
+      <p class="form-err full hidden" id="editErr"></p>
+      <div class="actions two full">
+        <button class="btn primary big" type="submit">${icon("check")}${esc(T().applyEdit)}</button>
+        <button class="btn big" type="button" id="editCancel">${icon("x")}${esc(T().cancel)}</button>
+      </div>
+    </form>`;
+  }
+
   function renderCard(r) {
     const card = $("#card");
     const b = r.beneficiary;
-    if (!b || !["confirming", "asking"].includes(r.state)) { card.classList.add("hidden"); return; }
+    if (!b || !["confirming", "asking"].includes(r.state)) { card.classList.add("hidden"); S.editing = false; return; }
+    S.card = r;
     const f = (r.pending && r.pending.fields) || {};
     const pv = r.preview;
-    const facts = [];
-    if (b.type === "child") facts.push(["calendar", T().age, esc(ageText(b.age_months ?? f.age_months)) + (b.dob_approx ? ` <small class="muted">(${esc(T().approxAge)})</small>` : "")]);
-    else facts.push(["users", T()[b.type], f.pregnancy_months || b.pregnancy_months ? `${esc(f.pregnancy_months || b.pregnancy_months)} m` : "✓"]);
-    if (f.weight_kg != null) facts.push(["scale", T().weight, `${esc(f.weight_kg)} kg`]);
-    if (f.height_cm != null) facts.push(["chart", T().height, `${esc(f.height_cm)} cm`]);
-    if (f.vaccines_given && f.vaccines_given.length) facts.push(["syringe", T().vaccines, esc(f.vaccines_given.join(", "))]);
-    if (f.ration_given) facts.push(["bowl", T().ration, "✓ " + esc(T().today)]);
-    if (f.ration_next_month) facts.push(["bowl", T().ration, "→ " + esc(nextMonth())]);
     const confirming = r.state === "confirming";
+    const editing = confirming && S.editing;
+    const facts = [];
+    if (b.type === "child") {
+      facts.push(["calendar", T().age, esc(ageText(b.age_months ?? f.age_months)) + (b.dob_approx ? ` <small class="muted">(${esc(T().approxAge)})</small>` : "")]);
+      if (b.sex) facts.push(["users", T().gender, esc(genderText(b.sex))]);
+    } else facts.push(["users", T()[b.type], f.pregnancy_months || b.pregnancy_months ? `${esc(f.pregnancy_months || b.pregnancy_months)} m` : "✓"]);
+    facts.push(["scale", T().weight, f.weight_kg != null ? `${esc(f.weight_kg)} kg` : `<span class="missing">—</span>`]);
+    if (b.type === "child") facts.push(["chart", T().height, f.height_cm != null ? `${esc(f.height_cm)} cm` : `<span class="muted">—</span>`]);
+    facts.push(["syringe", T().vaccines, f.vaccines_given && f.vaccines_given.length ? esc(f.vaccines_given.join(", ")) : `<span class="muted">—</span>`]);
+    facts.push(["bowl", T().ration, f.ration_given ? "✓ " + esc(T().today) : f.ration_next_month ? "→ " + esc(nextMonth()) : `<span class="muted">—</span>`]);
     card.className = "confirm";
     card.innerHTML = `
       <div class="cf-head">${avatar(b)}
@@ -438,19 +477,45 @@
         <span class="cf-state">${icon(confirming ? "edit" : "alert")}${esc(confirming ? T().checkLbl : T().missingLbl)}</span>
       </div>
       <div class="cf-body">
-        <div class="facts">${facts.map(([ic, k, v]) => `<div class="fact"><small>${icon(ic)}${esc(k)}</small><b>${v}</b></div>`).join("")}</div>
-        ${pv && b.type === "child" ? `<div style="margin-top:10px">${flagChip(pv.flag)}</div>${gauge(pv)}` : ""}
-        ${confirming ? `<div class="actions">
-          <button class="btn primary big" id="cYes">${icon("check")}${esc(T().yesSave)}</button>
-          <button class="btn big" id="cFix">${icon("mic")}${esc(T().correct)}</button>
-          <button class="btn big" id="cNo">${icon("x")}${esc(T().cancel)}</button></div>` : ""}
+        ${S.edited ? `<p class="edited">${icon("edit")}${esc(T().editedByHand)}</p>` : ""}
+        ${editing ? editFormHtml(b, f) : `
+          <div class="facts">${facts.map(([ic, k, v]) => `<div class="fact"><small>${icon(ic)}${esc(k)}</small><b>${v}</b></div>`).join("")}</div>
+          ${pv && b.type === "child" ? `<div style="margin-top:10px">${flagChip(pv.flag)}${pv.flag !== "normal" ? ` <span class="muted small">${esc(T().reviewNote)}</span>` : ""}</div>${gauge(pv)}` : ""}
+          ${confirming ? followUpHtml(r.follow_up) : ""}
+          ${confirming ? `<div class="actions">
+            <button class="btn primary big" id="cYes">${icon("check")}${esc(T().yesSave)}</button>
+            <button class="btn" id="cEdit">${icon("edit")}${esc(T().editFields)}</button>
+            <button class="btn" id="cFix">${icon("mic")}${esc(T().correct)}</button>
+            <button class="btn" id="cNo">${icon("x")}${esc(T().cancel)}</button></div>` : ""}`}
       </div>`;
     card.classList.remove("hidden");
-    if (confirming) {
+    if (editing) {
+      $("#editCancel").onclick = () => { S.editing = false; renderCard(S.card); };
+      $("#editForm").onsubmit = (e) => { e.preventDefault(); applyEdit(e.target, b); };
+      $("#editForm input").focus();
+    } else if (confirming) {
       $("#cYes").onclick = () => { stopListening(); addMsg("me", T().yesSave); saveEntry(); };
+      $("#cEdit").onclick = () => { stopListening(); if (window.speechSynthesis) speechSynthesis.cancel(); S.editing = true; renderCard(S.card); };
       $("#cFix").onclick = () => { S.autoListens = 0; startListening("entry"); };
       $("#cNo").onclick = () => { stopListening(); if (window.speechSynthesis) speechSynthesis.cancel(); resetConvo(); setReply(T().cancelled); };
     }
+  }
+
+  async function applyEdit(form, b) {
+    const val = (n) => { const el = form.elements[n]; if (!el || el.value.trim() === "") return null; const x = Number(el.value); return Number.isFinite(x) ? x : NaN; };
+    const fields = { ...S.pending.fields, weight_kg: val("weight_kg"), height_cm: b.type === "child" ? val("height_cm") : S.pending.fields.height_cm,
+      ration_given: form.elements.ration_given.checked, ration_next_month: form.elements.ration_next_month.checked };
+    if (b.type === "child") fields.vaccines_given = $$('input[name="vac"]:checked', form).map((x) => x.value);
+    const err = $("#editErr");
+    if ([fields.weight_kg, fields.height_cm].some((x) => Number.isNaN(x))) { err.textContent = T().checkNumbers; err.classList.remove("hidden"); return; }
+    if (b.type === "child" && fields.weight_kg == null) { err.textContent = T().weightNeeded; err.classList.remove("hidden"); return; }
+    let p;
+    try { p = await api("/api/preview", { beneficiary_id: b.id, fields, lang: S.lang }); } catch { err.textContent = T().offline; err.classList.remove("hidden"); return; }
+    if (p.problems.length) { err.textContent = T().checkNumbers; err.classList.remove("hidden"); return; }
+    S.pending.fields = p.fields; S.preview = p.preview; S.edited = true; S.editing = false;
+    renderCard({ ...S.card, pending: S.pending, preview: p.preview, follow_up: p.follow_up });
+    setReply(p.readback);
+    speak(p.readback);
   }
 
   function renderSaved(b, e) {
@@ -503,15 +568,24 @@
   async function refreshDue() {
     try { renderDue(await api("/api/due")); } catch { /* offline */ }
   }
+  const entriesToday = (d) => Object.values(d.entries_per_day).reduce((s, arr) => s + (arr[arr.length - 1] || 0), 0);
   async function refreshToday() {
-    let d; try { d = await api("/api/dashboard"); } catch { return; }
-    const today = Object.values(d.entries_per_day).reduce((s, arr) => s + (arr[arr.length - 1] || 0), 0);
+    let d, due; try { [d, due] = await Promise.all([api("/api/dashboard"), api("/api/due")]); } catch { return; }
+    const out = ((await dbAll("outbox")) || []).length;
+    const kidsDue = new Set(due.vaccines.map((v) => v.beneficiary_id)).size;
     $("#todayKpis").innerHTML = [
-      ["mic", today, T().todayEntries, "tone-brand"],
-      ["alert", d.flagged.length, T().kFlag, "tone-warn"],
-      ["syringe", d.overdue_vaccines.length, T().kOverdue, "tone-bad"],
+      ["mic", entriesToday(d), T().todayEntries, "tone-brand"],
+      ["alert", d.flagged.length, T().needsReview, "tone-warn"],
+      ["syringe", kidsDue, T().vaccinesDueWeek, "tone-bad"],
+      ["cloud", out, T().pendingSync, "tone-info"],
     ].map(([ic, v, l, tone]) => `<div class="mini ${tone}"><div class="ic">${icon(ic)}</div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+    $("#reweighList").innerHTML = d.flagged.length ? `<div class="due-group"><div class="due-title">${icon("scale")}${esc(T().reweigh)} <span class="count warn">${d.flagged.length}</span></div>
+      ${d.flagged.map((f) => `<div class="due-item">${avatar({ ...f, type: "child" })}<div class="nm"><b>${esc(nameOf(f))}</b><span>${esc(f.weight_kg)} kg · ${fmtDate(f.recorded_at, false)}</span></div><div class="doses">${flagChip(f.flag)}</div></div>`).join("")}</div>` : "";
   }
+  $$("[data-go]").forEach((b) => b.addEventListener("click", () => {
+    if (b.dataset.go === "followups") { $("#duePanel").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    show(b.dataset.go);
+  }));
   function renderDue(due) {
     const byChild = {};
     for (const v of due.vaccines) (byChild[v.beneficiary_id] ||= { v, doses: [] }).doses.push(v);
@@ -573,13 +647,18 @@
     const btn = e.target.closest(".person"); if (!btn) return;
     const b = await api(`/api/beneficiaries/${btn.dataset.id}`);
     const out = ((await dbAll("outbox")) || []).filter((o) => o.beneficiary_id === b.id);
-    const rows = [...out.map((o) => ({ recorded_at: o.recorded_at, weight_kg: o.fields.weight_kg, vaccines: o.fields.vaccines_given || [], pending: true })), ...b.history];
+    const rows = [...out.map((o) => ({ recorded_at: o.recorded_at, weight_kg: o.fields.weight_kg, vaccines: o.fields.vaccines_given || [],
+      ration_given: o.fields.ration_given, pending: true })), ...b.history];
+    const rationRows = b.history.filter((h) => h.ration_given != null || h.ration_next_due);
     const pts = b.history.filter((h) => h.weight_kg != null).slice().reverse().map((h) => ({ w: Number(h.weight_kg), d: h.recorded_at, flag: h.growth_flag }));
     const last = b.history.find((h) => h.weight_kg != null);
     const facts = [];
     if (b.type === "child") facts.push(["calendar", T().age, esc(ageText(b.age_months))]);
+    if (b.type === "child" && b.sex) facts.push(["users", T().gender, esc(genderText(b.sex))]);
+    if (b.type === "child" && b.dob) facts.push(["calendar", T().dob, fmtDate(b.dob, false) + (b.dob_approx ? ` <small class="muted">(${esc(T().approxAge)})</small>` : "")]);
     if (last) facts.push(["scale", T().lastWeight, `${esc(last.weight_kg)} kg`]);
     facts.push(["pin", T().centre, esc(b.centre)]);
+    facts.push(["home", T().visits, esc(b.history.length)]);
     $("#personDetail").innerHTML = `
       <div class="sheet-head">${avatar(b, true)}
         <div class="who"><b>${esc(nameOf(b))}</b><span>${esc(T()[b.type])}${b.guardian ? " · " + esc(T().guardian) + ": " + esc(guardianOf(b)) : ""}</span></div>
@@ -588,12 +667,16 @@
       <div class="sheet-body">
         <div class="facts">${facts.map(([ic, k, v]) => `<div class="fact"><small>${icon(ic)}${esc(k)}</small><b>${v}</b></div>`).join("")}</div>
         ${b.type === "child" && last && last.growth_flag ? `<div>${flagChip(last.growth_flag, last.z_score)}</div>` : ""}
+        ${followUpHtml(b.follow_up)}
         ${pts.length >= 2 ? `<div><h4>${esc(T().weightTrend)}</h4>${trendSvg(pts)}</div>` : ""}
         ${b.type === "child" ? `<div><h4>${esc(T().vaccinesGiven)}</h4><div class="dose-chips">${(b.vaccines_given || []).map((v) => `<span class="tag ok">${esc(v)}</span>`).join("") || "—"}</div></div>` : ""}
+        <div><h4>${esc(T().rationHistory)}</h4>${rationRows.length ? `<div class="dose-chips">${rationRows.map((h) =>
+          `<span class="tag ${h.ration_given ? "ok" : "neutral"}">${fmtDate(h.recorded_at, false)} · ${h.ration_given ? "✓" : "→ " + fmtDate(h.ration_next_due, false)}</span>`).join("")}</div>` : `<p class="muted small">—</p>`}</div>
         <div><h4>${esc(T().history)}</h4>
-          <div class="panel flush"><div class="table-wrap"><table><thead><tr><th>${esc(T().date)}</th><th>${esc(T().weight)}</th><th>${esc(T().flag)}</th><th>${esc(T().vaccines)}</th><th>${esc(T().status)}</th></tr></thead><tbody>
+          <div class="panel flush"><div class="table-wrap"><table><thead><tr><th>${esc(T().date)}</th><th>${esc(T().weight)}</th><th>${esc(T().flag)}</th><th>${esc(T().vaccines)}</th><th>${esc(T().ration)}</th><th>${esc(T().status)}</th></tr></thead><tbody>
           ${rows.map((h) => `<tr><td>${fmtDate(h.recorded_at)}</td><td class="num">${h.weight_kg != null ? esc(h.weight_kg) + " kg" : ""}</td>
             <td>${b.type === "child" ? flagChip(h.growth_flag) : ""}</td><td>${esc((h.vaccines || []).join(", "))}</td>
+            <td>${h.ration_given ? "✓" : ""}</td>
             <td>${h.pending ? `<span class="tag">${esc(T().pendingSync)}</span>` : `<span class="tag ok">✓ ${esc(T().synced)}</span>`}</td></tr>`).join("")}
           </tbody></table></div></div></div>
       </div>`;
@@ -650,7 +733,7 @@
     let d; try { d = await api("/api/dashboard"); } catch { return; }
     const t = T();
     const out = ((await dbAll("outbox")) || []).length;
-    const k = [["users", d.beneficiaries, t.kBenef, "tone-brand"], ["alert", d.flagged.length, t.kFlag, "tone-warn"], ["syringe", d.overdue_vaccines.length, t.kOverdue, "tone-bad"],
+    const k = [["mic", entriesToday(d), t.todayEntries, "tone-brand"], ["users", d.beneficiaries, t.kBenef, "tone-brand"], ["alert", d.flagged.length, t.kFlag, "tone-warn"], ["syringe", d.overdue_vaccines.length, t.kOverdue, "tone-bad"],
       ["bowl", d.ration_pending, t.kRation, "tone-info"], ["mic", d.voice_entries, t.kVoice, "tone-brand"],
       ["check", d.same_day_rate == null ? "—" : Math.round(d.same_day_rate * 100) + "%", t.kSameDay, "tone-ok"], ["cloud", out, t.pendingSync, "tone-info"]];
     $("#kpis").innerHTML = k.map(([ic, v, l, tone]) => `<div class="kpi ${tone}"><div class="ic">${icon(ic)}</div><div><b>${esc(v)}</b><span>${esc(l)}</span></div></div>`).join("");
@@ -687,7 +770,8 @@
 
   const consented = () => store.get("bv_consent", "") === "1";
   function showConsent() { const d = $("#consent"); if (!d.open) d.showModal(); }
-  $("#consentOk").addEventListener("click", () => { store.set("bv_consent", "1"); $("#consent").close(); });
+  $("#consentOk").addEventListener("click", () => { store.set("bv_consent", "1"); $("#consent").close(); syncConsentHint(); });
+  function syncConsentHint() { $("#consentHint").classList.toggle("hidden", consented()); }
   $("#consent").addEventListener("cancel", (e) => e.preventDefault());
 
   $$(".langSelect").forEach((sel) => sel.addEventListener("change", (e) => {
@@ -731,6 +815,7 @@
     refreshHome();
     syncOutbox();
     setInterval(syncOutbox, 20000);
+    syncConsentHint();
     if (!consented()) showConsent();
     if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {};
     if (!SR) setReply(T().noSpeechApi);

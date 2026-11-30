@@ -40,6 +40,24 @@ def resolve_doses(spoken, already_given):
     return doses
 
 
+def follow_up(dob, given, on=None):
+    """Doses already due but not given (within the last year), and the next scheduled dose after today."""
+    if isinstance(dob, str):
+        dob = date.fromisoformat(dob)
+    on = on or date.today()
+    pending, upcoming = [], None
+    for dose, age_days in SCHEDULE:
+        if dose in given:
+            continue
+        due = dob + timedelta(days=age_days)
+        if due <= on:
+            if (on - due).days < 365:
+                pending.append(dose)
+        elif upcoming is None or due < date.fromisoformat(upcoming[1]):
+            upcoming = (dose, due.isoformat())
+    return pending, upcoming
+
+
 def due_doses(dob, given, on=None, horizon_days=7):
     """Doses due by on+horizon that are not given. Returns list of (dose, due_date, overdue)."""
     if isinstance(dob, str):
