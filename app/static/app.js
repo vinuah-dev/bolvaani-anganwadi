@@ -162,33 +162,20 @@
     });
   }
 
-  // ---------- microphone level (waveform) ----------
-  let meterStream = null, meterCtx = null, meterRaf = 0, meterOk = true;
+  // ---------- listening animation ----------
+  // The recogniser must own the microphone: on Android a second getUserMedia stream (for a level meter)
+  // starves speech recognition, so the waveform is driven by the recogniser's own speech events instead.
+  let meterTimer = 0, speaking = false;
   const wave = $("#wave");
-  async function startMeter() {
+  function startMeter() {
     wave.classList.add("on");
-    if (!meterOk || !navigator.mediaDevices) return;
-    try {
-      meterStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      meterCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const an = meterCtx.createAnalyser(); an.fftSize = 512;
-      meterCtx.createMediaStreamSource(meterStream).connect(an);
-      const buf = new Uint8Array(an.fftSize);
-      const tick = () => {
-        an.getByteTimeDomainData(buf);
-        let sum = 0; for (const x of buf) { const d = (x - 128) / 128; sum += d * d; }
-        const level = Math.min(1, Math.sqrt(sum / buf.length) * 4);
-        wave.style.setProperty("--lvl", level.toFixed(3));
-        meterRaf = requestAnimationFrame(tick);
-      };
-      tick();
-    } catch { stopMeter(); }
+    clearInterval(meterTimer);
+    meterTimer = setInterval(() => {
+      wave.style.setProperty("--lvl", (speaking ? 0.45 + Math.random() * 0.55 : 0.08 + Math.random() * 0.1).toFixed(2));
+    }, 110);
   }
   function stopMeter() {
-    cancelAnimationFrame(meterRaf);
-    if (meterStream) meterStream.getTracks().forEach((t) => t.stop());
-    if (meterCtx) meterCtx.close().catch(() => {});
-    meterStream = meterCtx = null;
+    clearInterval(meterTimer); speaking = false;
     wave.classList.remove("on");
     wave.style.setProperty("--lvl", "0");
   }
@@ -201,8 +188,11 @@
 
   // ---------- speech recognition ----------
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let rec = null, listening = false, pressStart = 0, gotResult = false, listenMode = "entry", auto = false;
+  let rec = null, listening = false, pressStart = 0, holding = false, listenMode = "entry", auto = false;
   let forceAudio = false; // speech service unreachable: record raw audio instead
+  // One "utterance" can span several recogniser sessions: while the button is held, a session that ends on a
+  // pause is restarted and the text is accumulated. The text is sent once, when listening really stops.
+  let heard = "", interimText = "", minConf = 1, fatal = false;
 
   function startListening(mode = "entry", isAuto = false) {
     if (!consented()) return showConsent();
@@ -210,46 +200,65 @@
     if (!SR) { setReply(T().noSpeechApi); $("#typeInput").focus(); return; }
     if (listening) return;
     if (window.speechSynthesis) speechSynthesis.cancel();
-    listenMode = mode; auto = isAuto; gotResult = false;
+    listenMode = mode; auto = isAuto;
+    heard = ""; interimText = ""; minConf = 1; fatal = false;
+    $("#transcript").textContent = "";
+    setMicLive(true);
+    setHint(T().listening);
+    startMeter();
+    startSession();
+  }
+
+  function startSession() {
     rec = new SR();
     rec.lang = T().speechLang;
     rec.interimResults = true;
     rec.maxAlternatives = 1;
     rec.continuous = false;
+    rec.onspeechstart = () => { speaking = true; };
+    rec.onspeechend = () => { speaking = false; };
     rec.onresult = (ev) => {
-      let interim = "", final = "", conf = 0;
+      let interim = "";
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
         const r = ev.results[i];
-        if (r.isFinal) { final += r[0].transcript; conf = r[0].confidence; } else interim += r[0].transcript;
+        if (r.isFinal) {
+          heard = `${heard} ${r[0].transcript}`.trim();
+          if (r[0].confidence > 0) minConf = Math.min(minConf, r[0].confidence);
+        } else interim += r[0].transcript;
       }
-      $("#transcript").textContent = final || interim;
-      if (final) {
-        gotResult = true;
-        if (listenMode === "search") { $("#searchInput").value = final.trim(); renderPeople(); }
-        else handleText(final.trim(), conf);
-      }
+      interimText = interim.trim();
+      $("#transcript").textContent = `${heard} ${interimText}`.trim();
     };
     rec.onerror = (ev) => {
-      if (ev.error === "audio-capture" && meterOk) { meterOk = false; } // meter and recogniser fighting for the mic
-      if (ev.error === "not-allowed" || ev.error === "service-not-allowed") setReply(T().micBlocked);
-      else if (ev.error === "no-speech" && !auto) setReply(T().noSpeech);
-      else if (ev.error === "network") { forceAudio = true; setReply(`${T().offline}: ${T().holdToSpeak}`); }
+      if (ev.error === "not-allowed" || ev.error === "service-not-allowed") { fatal = true; setReply(T().micBlocked); }
+      else if (ev.error === "network") { fatal = true; forceAudio = true; setReply(`${T().offline}: ${T().holdToSpeak}`); }
+      else if (ev.error === "audio-capture") { fatal = true; setReply(T().micBlocked); }
     };
     rec.onend = () => {
-      listening = false; stopMeter(); setMicLive(false);
-      if (!$("#micBtn").classList.contains("busy")) setHint(S.state === "confirming" ? T().tapToConfirm : T().holdToSpeak);
-      if (!gotResult && auto) S.autoListens++;
+      // Android often ends a session at a pause, or without marking the last words final.
+      if (interimText) { heard = `${heard} ${interimText}`.trim(); interimText = ""; }
+      if (holding && !fatal && listenMode === "entry") {
+        try { startSession(); return; } catch { /* fall through and finish */ }
+      }
+      finishListening();
     };
-    try {
-      rec.start();
-      listening = true;
-      setMicLive(true);
-      setHint(T().listening);
-      $("#transcript").textContent = "";
-      startMeter();
-    } catch { listening = false; }
+    try { rec.start(); listening = true; } catch { listening = false; finishListening(); }
   }
-  function stopListening() { if (rec && listening) rec.stop(); }
+
+  function finishListening() {
+    listening = false; stopMeter(); setMicLive(false);
+    if (!$("#micBtn").classList.contains("busy")) setHint(S.state === "confirming" ? T().tapToConfirm : T().holdToSpeak);
+    const text = heard.trim();
+    heard = "";
+    if (!text) {
+      if (auto) S.autoListens++;
+      else if (!fatal) setReply(T().noSpeech);
+      return;
+    }
+    if (listenMode === "search") { $("#searchInput").value = text; renderPeople(); return; }
+    handleText(text, minConf);
+  }
+  function stopListening() { holding = false; if (rec && listening) rec.stop(); }
 
   // Offline: keep the raw audio so nothing is lost.
   let mediaRec = null, chunks = [];
@@ -277,10 +286,16 @@
   }
 
   const mic = $("#micBtn");
-  mic.addEventListener("pointerdown", (e) => { e.preventDefault(); pressStart = Date.now(); S.autoListens = 0; startListening("entry"); });
+  mic.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    try { mic.setPointerCapture(e.pointerId); } catch { /* not supported */ }
+    pressStart = Date.now(); holding = true; S.autoListens = 0;
+    if (listening) auto = false; // took over an automatic listen
+    startListening("entry");
+  });
   const release = () => {
     if (!pressStart) return;
-    const held = Date.now() - pressStart; pressStart = 0;
+    const held = Date.now() - pressStart; pressStart = 0; holding = false;
     if (mediaRec && mediaRec.state === "recording") {
       // A tap records for up to 8 seconds; holding records until release.
       if (held < 600) setTimeout(() => mediaRec && mediaRec.state === "recording" && mediaRec.stop(), 8000);
@@ -291,7 +306,7 @@
     stopListening();
   };
   mic.addEventListener("pointerup", release);
-  mic.addEventListener("pointerleave", release);
+  mic.addEventListener("pointercancel", release);
   mic.addEventListener("contextmenu", (e) => e.preventDefault());
   document.addEventListener("keydown", (e) => { if (e.code === "Space" && document.activeElement === document.body) { e.preventDefault(); if (!listening) startListening("entry"); } });
   $("#searchMic").addEventListener("click", () => startListening("search"));
@@ -318,7 +333,9 @@
 
   async function handleText(text, confidence = 1, recordedAt = null) {
     if (!text) return;
-    if (confidence > 0 && confidence < 0.7) { setReply(T().noisy); await speak(T().noisy); return; }
+    // Hindi/Marathi recognition often reports modest confidence; the read-back is the real check, so only
+    // near-certain noise is rejected here.
+    if (confidence > 0 && confidence < 0.3) { addMsg("me", text); setReply(T().noisy); await speak(T().noisy); return; }
     addMsg("me", text);
     $("#transcript").textContent = "";
     $("#micBtn").classList.add("busy");
