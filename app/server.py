@@ -208,6 +208,12 @@ def interpret(body):
     if state == "asking" and pending.get("beneficiary_id"):
         b = db.get_beneficiary(CONN, pending["beneficiary_id"])
         new_fields, _ = _extract(text)
+        named = (new_fields.get("beneficiary_name") or "").lower()
+        about_someone_else = (named and named not in ((b.get("name") or "").lower(), b.get("name_local") or "")) or \
+            (new_fields.get("type") in ("pregnant", "lactating") and b["type"] == "child")
+        if about_someone_else:
+            state = "idle"  # a fresh entry about someone else: don't stay stuck on the earlier question
+    if state == "asking" and pending.get("beneficiary_id"):
         if not new_fields.get("weight_kg"):
             # a bare number answers "what is the weight?"
             v, _n = parser._read_number(parser.tokens(text), 0)
@@ -228,7 +234,7 @@ def interpret(body):
                             "source": source}, candidates=cands[:3])
         return out
     if fields.get("beneficiary_name"):
-        out.update(state="new", reply=replies.ask_new(fields["beneficiary_name"], lang),
+        out.update(state="new", reply=replies.ask_new(fields["beneficiary_name"], lang, fields.get("type")),
                    pending={"proposed": fields, "transcript": text, "source": source})
         return out
     out.update(state="idle", reply=replies.not_understood(lang), pending={})

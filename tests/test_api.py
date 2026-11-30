@@ -138,6 +138,30 @@ class FlowTests(unittest.TestCase):
                          ["weight_kg"])
         self.assertIn("follow_up", call(f"/api/beneficiaries/{bid}"))
 
+    def test_new_pregnant_woman_by_voice(self):
+        for text, name, months in (("Kavya 6 mahine ki garbhvati hai, vazan 52 kilo", "Kavya", 6),
+                                   ("नई महिला सुमन, गर्भवती, 4 महीने, वजन 49 किलो", "सुमन", 4)):
+            r = say(text)
+            self.assertEqual(r["state"], "new", text)
+            self.assertIn("गर्भवती महिला", r["reply"])
+            r2 = say("haan", "new", r["pending"])
+            self.assertEqual(r2["state"], "confirming")
+            self.assertEqual(r2["beneficiary"]["type"], "pregnant")
+            self.assertIn(name, (r2["beneficiary"]["name"], r2["beneficiary"]["name_local"]))
+            self.assertEqual(r2["beneficiary"]["pregnancy_months"], months)
+
+    def test_new_person_while_asking_starts_fresh(self):
+        g = say("Shobha ki beti Gauri")
+        self.assertEqual(g["state"], "asking")
+        r = say("Kavya 6 mahine pregnant hai aur uska vajan 52 kilo hai", g["state"], g["pending"], lang="en")
+        self.assertEqual(r["state"], "new")
+        self.assertIn("pregnant woman", r["reply"])
+
+    def test_woman_entry_never_matches_a_child(self):
+        r = say("Meena dhatri maa hai, vazan 48 kilo")  # there is also a child called Meena
+        self.assertEqual(r["state"], "confirming")
+        self.assertNotEqual(r["beneficiary"]["type"], "child")
+
     def test_queries(self):
         self.assertEqual(say("Is hafte kiska teeka baaki hai?")["intent"], "query_due")
         self.assertIn("टीका", say("इस हफ्ते किसका टीका बाकी है")["reply"])

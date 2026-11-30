@@ -216,6 +216,25 @@ def _extract_relation(toks):
     return None, None, None
 
 
+# Words that can sit before or around a woman's name but are never the name itself.
+_WOMAN_FILLER = {
+    "nayi", "nai", "naya", "new", "mahila", "aurat", "maa", "ma", "mother", "woman", "lady", "hai", "he", "hain",
+    "ki", "ka", "ke", "ko", "aur", "and", "is", "she", "her", "name", "naam", "didi", "bai", "tai", "smt", "shrimati",
+    "नई", "नया", "नवीन", "महिला", "औरत", "माँ", "मां", "माता", "है", "हैं", "की", "का", "के", "को", "और", "नाम",
+    "आहे", "ताई", "बाई", "श्रीमती", "दीदी",
+}
+
+
+def _woman_name(toks):
+    """First word that looks like a name in 'Kavya 6 mahine ki garbhvati hai' / 'नई महिला सुमन गर्भवती'."""
+    for t in toks:
+        if (t in PREGNANT or t in LACTATING or t in _WOMAN_FILLER or t in RATION_WORDS or t in GIVEN_WORDS
+                or _is_stopword(t) or len(t) < 2 or not re.fullmatch(r"[a-zऀ-ॿ]+", t)):
+            continue
+        return t
+    return None
+
+
 def _is_stopword(t):
     return (t in YEAR_UNITS or t in MONTH_UNITS or t in WEIGHT_KEYS or t in OF_WORDS
             or _read_number([t], 0)[0] is not None)
@@ -245,6 +264,8 @@ def extract(text):
     pregnant = any(t in PREGNANT for t in toks)
     lactating = any(t in LACTATING for t in toks) or "दूध पिलाने" in norm
     guardian, child, sex = _extract_relation(toks)
+    if (pregnant or lactating) and not child:
+        child, sex = _woman_name(toks), None  # the beneficiary is the woman herself
     ration_given, ration_next = _extract_ration(toks, norm)
     fields = {
         "beneficiary_name": child,

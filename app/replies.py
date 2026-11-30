@@ -91,7 +91,13 @@ def ask_missing(b, field, lang):
     return {"hi": "कृपया फिर से बताइए।", "mr": "कृपया पुन्हा सांगा.", "en": "Please say that again."}[lang]
 
 
-def ask_new(name, lang):
+def ask_new(name, lang, typ=None):
+    if typ in ("pregnant", "lactating"):
+        what = {"pregnant": {"hi": "गर्भवती महिला", "mr": "गरोदर महिला", "en": "pregnant woman"},
+                "lactating": {"hi": "धात्री माँ", "mr": "स्तनदा माता", "en": "lactating mother"}}[typ][lang]
+        return {"hi": f"{name} नाम की कोई लाभार्थी नहीं मिली। नई {what} के रूप में जोड़ना है?",
+                "mr": f"{name} नावाची लाभार्थी सापडली नाही. नवीन {what} म्हणून जोडायचे का?",
+                "en": f"No one called {name} found. Add as a new {what}?"}[lang]
     return {"hi": f"{name} नाम का कोई लाभार्थी नहीं मिला। नया बच्चा जोड़ना है?",
             "mr": f"{name} नावाचा लाभार्थी सापडला नाही. नवीन बाळ जोडायचे का?",
             "en": f"No one called {name} found. Add as a new child?"}[lang]
@@ -208,7 +214,10 @@ def match(beneficiaries, fields, transcript_tokens):
     """Return (status, best, candidates). status: matched | ambiguous | none."""
     name, guardian = fields.get("beneficiary_name"), fields.get("guardian_name")
     scored = []
+    woman = fields.get("type") in ("pregnant", "lactating")
     for b in beneficiaries:
+        if woman and b["type"] == "child":
+            continue  # an entry about a pregnant or lactating woman is never about a child
         if name:
             n_score = _best(name, b["name"], b.get("name_local"))
         else:
