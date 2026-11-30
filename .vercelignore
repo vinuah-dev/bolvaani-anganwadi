@@ -1,0 +1,9 @@
+node_modules/
+.venv/
+tests/
+docs/
+/data/
+*.db
+__pycache__/
+.env
+

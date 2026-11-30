@@ -30,6 +30,8 @@ Open **http://localhost:8000** in **Chrome or Edge** (desktop or Android). That'
 
 Without Docker: `python app/server.py` (Python 3.10+, no packages needed).
 
+**Live demo:** https://bolvaani-anganwadi.vercel.app (Vercel). On serverless hosting the demo database lives in `/tmp`, so it resets to the synthetic data on every cold start and is not shared between instances. `app/wsgi.py` adapts the same request handler to WSGI for this; `vercel.json` ships the WHO tables and static files with the function.
+
 ### Optional: AI extraction
 
 ```bash

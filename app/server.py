@@ -149,9 +149,9 @@ def interpret(body):
         if it == "confirm":
             f = pending["proposed"]
             name = f.get("beneficiary_name") or "?"
-            local = name if any("ऀ" <= ch <= "ॿ" for ch in name) else None
+            local = name if any("à¤€" <= ch <= "à¥¿" for ch in name) else None
             g = f.get("guardian_name")
-            g_local = g if g and any("ऀ" <= ch <= "ॿ" for ch in g) else None
+            g_local = g if g and any("à¤€" <= ch <= "à¥¿" for ch in g) else None
             b = db.add_beneficiary(CONN, name.title() if not local else name, g.title() if g and not g_local else g,
                                    f.get("sex"), f.get("age_months"), f.get("type") or "child",
                                    name_local=local, guardian_local=g_local,
@@ -316,6 +316,16 @@ def main():
           flush=True)
     ThreadingHTTPServer((host, port), Handler).serve_forever()
 
+
+if os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+    # Serverless (Vercel): only /tmp is writable; the synthetic demo data is seeded on each cold start.
+    from wsgi import make_app  # noqa: E402
+    mimetypes.add_type("application/javascript", ".js")
+    db.DB_PATH = os.environ.get("BOLVAANI_DB", "/tmp/bolvaani.db")
+    os.environ.setdefault("BOLVAANI_QUIET", "1")
+    CONN = db.connect()
+    db.init(CONN)
+    app = make_app(Handler)
 
 if __name__ == "__main__":
     main()
