@@ -394,7 +394,11 @@ dialog::backdrop { background: rgba(10, 18, 16, .5); backdrop-filter: blur(3px);
 .sheet-head .who b { display: block; font-size: 20px; }
 .sheet-head .who span { color: var(--muted); font-size: 13.5px; }
 .sheet-head .icon-btn { background: var(--bg-2); color: var(--ink); }
-.sheet-body { padding: 18px 20px 28px; display: grid; gap: 18px; }
+.sheet { overflow-x: hidden; }
+.sheet-body { padding: 18px 20px 28px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.sheet-body > * { min-width: 0; }
+.sheet-body .table-wrap { max-width: 100%; }
+@media (max-width: 640px) { .sheet-body .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sheet-head { padding: 16px; } .sheet-body { padding: 16px 16px 28px; } }
 .sheet-body h4 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .dose-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .trend { width: 100%; height: auto; display: block; }
