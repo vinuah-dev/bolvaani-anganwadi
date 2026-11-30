@@ -7,6 +7,7 @@
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const icon = (id, cls = "") => `<svg class="${cls}"><use href="#i-${id}"/></svg>`;
 
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } },
@@ -23,16 +24,18 @@
     autoListens: 0,
   };
   const T = () => window.I18N[S.lang];
+  const locale = () => ({ hi: "hi-IN", mr: "mr-IN", en: "en-IN" }[S.lang]);
 
   // ---------- i18n ----------
   function applyI18n() {
     document.documentElement.lang = S.lang;
     $$("[data-t]").forEach((el) => { const v = T()[el.dataset.t]; if (v !== undefined) el.textContent = v; });
     $$("[data-tp]").forEach((el) => { el.placeholder = T()[el.dataset.tp] || ""; });
-    $("#langSelect").value = S.lang;
-    const note = S.config.llm ? `${T().aiOn} (${S.config.model})` : T().aiOff;
+    $$(".langSelect").forEach((s) => { s.value = S.lang; });
+    const note = S.config.llm ? `${T().aiOn} · ${S.config.model}` : T().aiOff;
     $("#engineNote").textContent = note;
     $("#engineNote2").textContent = note;
+    $("#todayLabel").textContent = new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
     updateNet();
   }
 
@@ -75,11 +78,12 @@
   }
 
   async function updateNet() {
-    const b = $("#netBadge");
     const out = (await dbAll("outbox")) || [];
     const online = navigator.onLine;
-    b.textContent = (online ? T().online : T().offline) + (out.length ? ` · ${out.length} ${T().pendingSync}` : "");
-    b.classList.toggle("off", !online || out.length > 0);
+    $$(".netBadge").forEach((b) => {
+      b.textContent = (online ? T().online : T().offline) + (out.length ? ` · ${out.length} ${T().pendingSync}` : "");
+      b.classList.toggle("off", !online || out.length > 0);
+    });
     renderOutbox(out);
     renderRecordings();
   }
@@ -92,12 +96,12 @@
         await api("/api/entries", item);
         await dbDel("outbox", item.client_id);
       } catch (e) {
-        if (e.status === 400) await dbDel("outbox", item.client_id); // unrecoverable; drop with log
+        if (e.status === 400) await dbDel("outbox", item.client_id); // unrecoverable; drop
         break;
       }
     }
     updateNet();
-    if (items.length) refreshDue();
+    if (items.length) refreshHome();
   }
 
   function renderOutbox(items) {
@@ -112,11 +116,11 @@
     $("#offlineBox").classList.toggle("hidden", !recs.length);
     $("#recList").innerHTML = recs.map((r) => `
       <li data-id="${esc(r.id)}">
-        <span>${esc(new Date(r.time).toLocaleTimeString())} ${r.text ? "· " + esc(r.text) : ""}</span>
+        <span>${esc(new Date(r.time).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }))} ${r.text ? "· " + esc(r.text) : ""}</span>
         <span class="row">
-          ${r.audio ? `<button data-act="play">▶ ${esc(T().play)}</button>` : ""}
-          <button data-act="redo" class="primary">${r.text ? "✓" : "🎙"} ${esc(r.text ? T().send : T().redo)}</button>
-          <button data-act="del">✕</button>
+          ${r.audio ? `<button class="btn" data-act="play">${icon("play")}${esc(T().play)}</button>` : ""}
+          <button data-act="redo" class="btn primary">${icon(r.text ? "check" : "mic")}${esc(r.text ? T().send : T().redo)}</button>
+          <button class="btn" data-act="del" aria-label="${esc(T().remove)}">${icon("trash")}</button>
         </span>
       </li>`).join("");
   }
@@ -158,9 +162,11 @@
     });
   }
 
-  // ---------- microphone level meter ----------
+  // ---------- microphone level (waveform) ----------
   let meterStream = null, meterCtx = null, meterRaf = 0, meterOk = true;
+  const wave = $("#wave");
   async function startMeter() {
+    wave.classList.add("on");
     if (!meterOk || !navigator.mediaDevices) return;
     try {
       meterStream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -168,13 +174,11 @@
       const an = meterCtx.createAnalyser(); an.fftSize = 512;
       meterCtx.createMediaStreamSource(meterStream).connect(an);
       const buf = new Uint8Array(an.fftSize);
-      const bar = $("#meterBar");
       const tick = () => {
         an.getByteTimeDomainData(buf);
         let sum = 0; for (const x of buf) { const d = (x - 128) / 128; sum += d * d; }
         const level = Math.min(1, Math.sqrt(sum / buf.length) * 4);
-        bar.style.width = `${Math.round(level * 100)}%`;
-        bar.classList.toggle("loud", level > 0.85);
+        wave.style.setProperty("--lvl", level.toFixed(3));
         meterRaf = requestAnimationFrame(tick);
       };
       tick();
@@ -185,8 +189,15 @@
     if (meterStream) meterStream.getTracks().forEach((t) => t.stop());
     if (meterCtx) meterCtx.close().catch(() => {});
     meterStream = meterCtx = null;
-    $("#meterBar").style.width = "0";
+    wave.classList.remove("on");
+    wave.style.setProperty("--lvl", "0");
   }
+
+  function setMicLive(on) {
+    $("#micBtn").classList.toggle("live", on);
+    $("#micStage").classList.toggle("live", on);
+  }
+  function setHint(text) { $("#micHint").textContent = text; }
 
   // ---------- speech recognition ----------
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -198,7 +209,7 @@
     if ((!navigator.onLine || forceAudio) && mode === "entry") return isAuto ? null : startOfflineRecording();
     if (!SR) { setReply(T().noSpeechApi); $("#typeInput").focus(); return; }
     if (listening) return;
-    speechSynthesis && speechSynthesis.cancel();
+    if (window.speechSynthesis) speechSynthesis.cancel();
     listenMode = mode; auto = isAuto; gotResult = false;
     rec = new SR();
     rec.lang = T().speechLang;
@@ -225,16 +236,15 @@
       else if (ev.error === "network") { forceAudio = true; setReply(`${T().offline}: ${T().holdToSpeak}`); }
     };
     rec.onend = () => {
-      listening = false; stopMeter();
-      $("#micBtn").classList.remove("live");
-      $("#micHint").textContent = S.state === "confirming" ? T().tapToConfirm : T().holdToSpeak;
+      listening = false; stopMeter(); setMicLive(false);
+      if (!$("#micBtn").classList.contains("busy")) setHint(S.state === "confirming" ? T().tapToConfirm : T().holdToSpeak);
       if (!gotResult && auto) S.autoListens++;
     };
     try {
       rec.start();
       listening = true;
-      $("#micBtn").classList.add("live");
-      $("#micHint").textContent = T().listening;
+      setMicLive(true);
+      setHint(T().listening);
       $("#transcript").textContent = "";
       startMeter();
     } catch { listening = false; }
@@ -254,15 +264,15 @@
         stream.getTracks().forEach((t) => t.stop());
         const blob = new Blob(chunks, { type: mediaRec.mimeType || "audio/webm" });
         mediaRec = null;
-        $("#micBtn").classList.remove("live");
+        setMicLive(false); setHint(T().holdToSpeak);
         if (blob.size > 0) {
           await dbPut("recordings", { id: `${Date.now()}`, time: new Date().toISOString(), audio: blob, lang: S.lang });
           setReply(T().offlineRecorded); speak(T().offlineRecorded); renderRecordings();
         }
       };
       mediaRec.start();
-      $("#micBtn").classList.add("live");
-      $("#micHint").textContent = T().listening;
+      setMicLive(true);
+      setHint(T().listening);
     } catch { setReply(T().micBlocked); }
   }
 
@@ -286,12 +296,20 @@
   document.addEventListener("keydown", (e) => { if (e.code === "Space" && document.activeElement === document.body) { e.preventDefault(); if (!listening) startListening("entry"); } });
   $("#searchMic").addEventListener("click", () => startListening("search"));
 
-  // ---------- conversation ----------
-  function setReply(text) {
-    const r = $("#reply");
-    r.textContent = text || "";
-    r.classList.toggle("hidden", !text);
+  // ---------- conversation thread ----------
+  function addMsg(role, text, tone = "") {
+    if (!text) return;
+    const th = $("#thread");
+    $("#threadEmpty").classList.add("hidden");
+    const el = document.createElement("div");
+    el.className = `msg ${role} ${tone}`;
+    el.innerHTML = role === "bot" ? `<span class="av">${icon(tone === "good" ? "check" : "spark")}</span><span>${esc(text)}</span>` : esc(text);
+    th.appendChild(el);
+    while (th.querySelectorAll(".msg").length > 12) th.querySelector(".msg").remove();
+    th.scrollTop = th.scrollHeight;
   }
+  function setReply(text, tone = "") { if (text) addMsg("bot", text, tone); }
+  function clearThread() { $$("#thread .msg").forEach((m) => m.remove()); $("#threadEmpty").classList.remove("hidden"); }
 
   function localIso(d = new Date()) {
     const p = (n) => String(n).padStart(2, "0");
@@ -301,9 +319,10 @@
   async function handleText(text, confidence = 1, recordedAt = null) {
     if (!text) return;
     if (confidence > 0 && confidence < 0.7) { setReply(T().noisy); await speak(T().noisy); return; }
-    $("#transcript").textContent = text;
+    addMsg("me", text);
+    $("#transcript").textContent = "";
     $("#micBtn").classList.add("busy");
-    $("#micHint").textContent = T().thinking;
+    setHint(T().thinking);
     let r;
     try {
       r = await api("/api/interpret", { text, lang: S.lang, state: S.state, pending: S.pending });
@@ -312,6 +331,7 @@
       await dbPut("recordings", { id: `${Date.now()}`, time: recordedAt || new Date().toISOString(), text, lang: S.lang });
       $("#micBtn").classList.remove("busy");
       setReply(T().offlineRecorded); speak(T().offlineRecorded); renderRecordings();
+      setHint(T().holdToSpeak);
       return;
     }
     $("#micBtn").classList.remove("busy");
@@ -324,9 +344,9 @@
     renderChoices(r);
     setReply(r.reply);
     if (r.data && r.intent === "query_due") renderDue(r.data);
+    setHint(S.state === "confirming" ? T().tapToConfirm : T().holdToSpeak);
     await speak(r.reply);
     if (["confirming", "asking", "choosing", "new"].includes(S.state) && S.autoListens < 2) startListening("entry", true);
-    else $("#micHint").textContent = T().holdToSpeak;
   }
 
   async function saveEntry() {
@@ -341,10 +361,10 @@
     try {
       const r = await api("/api/entries", body);
       renderSaved(r.beneficiary, r.entry);
-      setReply(r.reply); await speak(r.reply);
-      refreshDue();
+      setReply(r.reply, "good"); await speak(r.reply);
+      refreshHome();
     } catch {
-      body.display = `${b ? (S.lang === "en" ? b.name : b.name_local || b.name) : ""} · ${p.fields && p.fields.weight_kg ? p.fields.weight_kg + " kg" : ""}`;
+      body.display = `${b ? nameOf(b) : ""} · ${p.fields && p.fields.weight_kg ? p.fields.weight_kg + " kg" : ""}`;
       await dbPut("outbox", body);
       let msg = T().offlineQueued;
       if (preview && preview.flag !== "normal") msg += " " + T().offlineFlag;
@@ -356,11 +376,14 @@
   function resetConvo() {
     S.state = "idle"; S.pending = {}; S.beneficiary = null; S.preview = null; S.autoListens = 0;
     $("#card").classList.add("hidden"); $("#choices").classList.add("hidden");
-    $("#micHint").textContent = T().holdToSpeak;
+    setHint(T().holdToSpeak);
   }
 
+  // ---------- formatting helpers ----------
   function nameOf(b) { return S.lang === "en" ? b.name : (b.name_local || b.name); }
   function guardianOf(b) { return S.lang === "en" ? b.guardian : (b.guardian_local || b.guardian); }
+  function initial(b) { return Array.from(nameOf(b) || "?")[0]; }
+  function avatar(b, big = false) { return `<span class="avatar ${esc(b.type || b.btype || "child")} ${big ? "lg" : ""}">${esc(initial(b))}</span>`; }
   function ageText(m) {
     if (m == null) return "";
     const mm = Math.round(m), y = Math.floor(mm / 12), r = mm % 12;
@@ -371,6 +394,27 @@
     if (!flag) return "";
     return `<span class="flag ${esc(flag)}">${esc(T()[flag])}${z != null ? ` · z ${Number(z).toFixed(1)}` : ""}</span>`;
   }
+  function fmtDate(s, withTime = true) {
+    if (!s) return "";
+    const d = new Date(s.length <= 10 ? s + "T00:00:00" : s);
+    if (isNaN(d)) return esc(s);
+    const opt = withTime ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", year: "numeric" };
+    return esc(d.toLocaleString(locale(), opt));
+  }
+  const nextMonth = () => (S.lang === "en" ? "next month" : S.lang === "mr" ? "पुढच्या महिन्यात" : "अगले महीने");
+
+  function gauge(pv) {
+    if (!pv || pv.z_score == null) return "";
+    const z = Number(pv.z_score);
+    const pos = Math.max(0, Math.min(1, (z + 4) / 7)) * 100;
+    const ticks = [-4, -3, -2, -1, 0, 1, 2, 3].map((n) => `<span>${n > 0 ? "+" + n : n === 0 ? "0" : "−" + Math.abs(n)}</span>`).join("");
+    const sd = pv.minus2sd_kg != null ? `<span>−2 SD <b>${esc(pv.minus2sd_kg)} kg</b> · −3 SD <b>${esc(pv.minus3sd_kg)} kg</b></span>` : "";
+    return `<div class="gauge">
+      <div class="gauge-top"><span><b>${esc(T().whoGauge)}</b></span>${sd}</div>
+      <div class="gauge-track"><div class="gauge-mark" style="left:${pos}%"><span>z ${z.toFixed(1)}</span></div></div>
+      <div class="gauge-scale">${ticks}</div>
+    </div>`;
+  }
 
   function renderCard(r) {
     const card = $("#card");
@@ -378,35 +422,52 @@
     if (!b || !["confirming", "asking"].includes(r.state)) { card.classList.add("hidden"); return; }
     const f = (r.pending && r.pending.fields) || {};
     const pv = r.preview;
-    const rows = [];
-    if (b.type === "child") rows.push([T().age, ageText(b.age_months ?? f.age_months) + (b.dob_approx ? ` (${T().approxAge})` : "")]);
-    else rows.push(["", T()[b.type] + (f.pregnancy_months || b.pregnancy_months ? ` · ${f.pregnancy_months || b.pregnancy_months} m` : "")]);
-    if (f.weight_kg != null) rows.push([T().weight, `${f.weight_kg} kg ${pv ? flagChip(pv.flag, pv.z_score) : ""}`]);
-    if (f.height_cm != null) rows.push([T().height, `${f.height_cm} cm`]);
-    if (f.vaccines_given && f.vaccines_given.length) rows.push([T().vaccines, esc(f.vaccines_given.join(", "))]);
-    if (f.ration_given) rows.push([T().ration, "✓"]);
-    if (f.ration_next_month) rows.push([T().ration, "→ " + (S.lang === "en" ? "next month" : S.lang === "mr" ? "पुढच्या महिन्यात" : "अगले महीने")]);
-    const sd = pv && pv.flag !== "normal" ? `<p class="muted small">WHO: −2 SD = ${pv.minus2sd_kg} kg, −3 SD = ${pv.minus3sd_kg} kg</p>` : "";
+    const facts = [];
+    if (b.type === "child") facts.push(["calendar", T().age, esc(ageText(b.age_months ?? f.age_months)) + (b.dob_approx ? ` <small class="muted">(${esc(T().approxAge)})</small>` : "")]);
+    else facts.push(["users", T()[b.type], f.pregnancy_months || b.pregnancy_months ? `${esc(f.pregnancy_months || b.pregnancy_months)} m` : "✓"]);
+    if (f.weight_kg != null) facts.push(["scale", T().weight, `${esc(f.weight_kg)} kg`]);
+    if (f.height_cm != null) facts.push(["chart", T().height, `${esc(f.height_cm)} cm`]);
+    if (f.vaccines_given && f.vaccines_given.length) facts.push(["syringe", T().vaccines, esc(f.vaccines_given.join(", "))]);
+    if (f.ration_given) facts.push(["bowl", T().ration, "✓ " + esc(T().today)]);
+    if (f.ration_next_month) facts.push(["bowl", T().ration, "→ " + esc(nextMonth())]);
+    const confirming = r.state === "confirming";
+    card.className = "confirm";
     card.innerHTML = `
-      <div class="who">${esc(nameOf(b))} <span class="muted small">${b.guardian ? "· " + esc(T().guardian) + ": " + esc(guardianOf(b)) : ""}</span></div>
-      <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v.includes("<span") ? v : esc(v)}</dd>`).join("")}</dl>${sd}
-      ${r.state === "confirming" ? `<div class="row">
-        <button class="primary" id="cYes">✓ ${esc(T().yesSave)}</button>
-        <button id="cFix">🎙 ${esc(T().correct)}</button>
-        <button id="cNo">✕ ${esc(T().cancel)}</button></div>` : ""}`;
+      <div class="cf-head">${avatar(b)}
+        <div class="who"><b>${esc(nameOf(b))}</b><span>${b.guardian ? esc(T().guardian) + ": " + esc(guardianOf(b)) + " · " : ""}${esc(T()[b.type])}</span></div>
+        <span class="cf-state">${icon(confirming ? "edit" : "alert")}${esc(confirming ? T().checkLbl : T().missingLbl)}</span>
+      </div>
+      <div class="cf-body">
+        <div class="facts">${facts.map(([ic, k, v]) => `<div class="fact"><small>${icon(ic)}${esc(k)}</small><b>${v}</b></div>`).join("")}</div>
+        ${pv && b.type === "child" ? `<div style="margin-top:10px">${flagChip(pv.flag)}</div>${gauge(pv)}` : ""}
+        ${confirming ? `<div class="actions">
+          <button class="btn primary big" id="cYes">${icon("check")}${esc(T().yesSave)}</button>
+          <button class="btn big" id="cFix">${icon("mic")}${esc(T().correct)}</button>
+          <button class="btn big" id="cNo">${icon("x")}${esc(T().cancel)}</button></div>` : ""}
+      </div>`;
     card.classList.remove("hidden");
-    if (r.state === "confirming") {
-      $("#cYes").onclick = () => { stopListening(); saveEntry(); };
+    if (confirming) {
+      $("#cYes").onclick = () => { stopListening(); addMsg("me", T().yesSave); saveEntry(); };
       $("#cFix").onclick = () => { S.autoListens = 0; startListening("entry"); };
-      $("#cNo").onclick = () => { stopListening(); speechSynthesis && speechSynthesis.cancel(); resetConvo(); setReply(""); };
+      $("#cNo").onclick = () => { stopListening(); if (window.speechSynthesis) speechSynthesis.cancel(); resetConvo(); setReply(T().cancelled); };
     }
   }
 
   function renderSaved(b, e) {
     const card = $("#card");
-    card.innerHTML = `<div class="who">✓ ${esc(nameOf(b))}</div>
-      <p>${e.weight_kg != null ? esc(e.weight_kg) + " kg " : ""}${flagChip(e.growth_flag, e.z_score)}
-      ${e.vaccines && e.vaccines.length ? " · " + esc(e.vaccines.join(", ")) : ""}</p>`;
+    card.className = "confirm saved";
+    const facts = [];
+    if (e.weight_kg != null) facts.push(["scale", T().weight, `${esc(e.weight_kg)} kg`]);
+    if (e.vaccines && e.vaccines.length) facts.push(["syringe", T().vaccines, esc(e.vaccines.join(", "))]);
+    card.innerHTML = `
+      <div class="cf-head">${avatar(b)}
+        <div class="who"><b>${esc(nameOf(b))}</b><span>${b.guardian ? esc(T().guardian) + ": " + esc(guardianOf(b)) : esc(T()[b.type])}</span></div>
+        <span class="cf-state">${icon("check")}${esc(T().savedLbl)}</span>
+      </div>
+      <div class="cf-body">
+        <div class="facts">${facts.map(([ic, k, v]) => `<div class="fact"><small>${icon(ic)}${esc(k)}</small><b>${v}</b></div>`).join("")}</div>
+        ${e.growth_flag ? `<div style="margin-top:10px">${flagChip(e.growth_flag, e.z_score)}</div>` : ""}
+      </div>`;
     card.classList.remove("hidden");
   }
 
@@ -415,10 +476,12 @@
     if (r.state === "choosing" && r.candidates) {
       const words = ["pehla", "doosra", "teesra"];
       box.innerHTML = r.candidates.map((c, i) =>
-        `<button data-say="${words[i]}"><b>${i + 1}. ${esc(nameOf(c))}</b> · ${esc(guardianOf(c) || "")} · ${esc(ageText(c.age_months))}</button>`).join("");
+        `<button data-say="${words[i]}"><span class="num">${i + 1}</span>${avatar(c)}<span><b>${esc(nameOf(c))}</b>
+          <small>${c.guardian ? esc(T().guardian) + ": " + esc(guardianOf(c)) + " · " : ""}${esc(ageText(c.age_months))}</small></span></button>`).join("");
     } else if (r.state === "new") {
-      box.innerHTML = `<button data-say="haan" class="primary">✓ ${esc(S.lang === "en" ? "Yes, add" : S.lang === "mr" ? "होय, जोडा" : "हाँ, जोड़ें")}</button>
-        <button data-say="nahi">✕ ${esc(T().cancel)}</button>`;
+      box.innerHTML = `<div class="actions" style="grid-template-columns:1fr 1fr;margin:0">
+        <button data-say="haan" class="btn primary big">${icon("check")}${esc(T().yesAdd)}</button>
+        <button data-say="nahi" class="btn big">${icon("x")}${esc(T().cancel)}</button></div>`;
     } else { box.classList.add("hidden"); return; }
     box.classList.remove("hidden");
     $$("button", box).forEach((btn) => btn.onclick = () => { stopListening(); handleText(btn.dataset.say); });
@@ -435,117 +498,205 @@
   });
   $$("[data-ask]").forEach((b) => b.addEventListener("click", () => { resetConvo(); S.autoListens = 2; handleText(T()[b.dataset.ask]); }));
 
-  // ---------- due list ----------
+  // ---------- home: due list + today ----------
+  function refreshHome() { refreshDue(); refreshToday(); }
   async function refreshDue() {
     try { renderDue(await api("/api/due")); } catch { /* offline */ }
+  }
+  async function refreshToday() {
+    let d; try { d = await api("/api/dashboard"); } catch { return; }
+    const today = Object.values(d.entries_per_day).reduce((s, arr) => s + (arr[arr.length - 1] || 0), 0);
+    $("#todayKpis").innerHTML = [
+      ["mic", today, T().todayEntries, "tone-brand"],
+      ["alert", d.flagged.length, T().kFlag, "tone-warn"],
+      ["syringe", d.overdue_vaccines.length, T().kOverdue, "tone-bad"],
+    ].map(([ic, v, l, tone]) => `<div class="mini ${tone}"><div class="ic">${icon(ic)}</div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
   }
   function renderDue(due) {
     const byChild = {};
     for (const v of due.vaccines) (byChild[v.beneficiary_id] ||= { v, doses: [] }).doses.push(v);
-    const vac = Object.values(byChild).map(({ v, doses }) => `<div class="due-item">
-      <span>${esc(S.lang === "en" ? v.name : v.name_local || v.name)} <span class="muted small">${esc(v.guardian || "")}</span></span>
-      <span>${doses.map((d) => `<span class="tag ${d.overdue ? "over" : ""}">${esc(d.dose)}</span>`).join(" ")}</span></div>`).join("");
-    const ration = due.ration.map((r) => esc(S.lang === "en" ? r.name : r.name_local || r.name)).join(", ");
-    $("#dueList").innerHTML = `<div class="due-group"><b>💉 ${esc(T().vaccinesDue)} (${Object.keys(byChild).length})</b>${vac || "—"}</div>
-      <div class="due-group"><b>🥣 ${esc(T().rationDue)} (${due.ration.length})</b><span class="small">${ration || "—"}</span></div>`;
+    const kids = Object.values(byChild);
+    const vac = kids.map(({ v, doses }) => `<div class="due-item">
+      ${avatar({ ...v, type: "child" })}
+      <div class="nm"><b>${esc(nameOf(v))}</b><span>${v.guardian ? esc(guardianOf(v)) : ""}</span></div>
+      <div class="doses">${doses.map((d) => `<span class="tag ${d.overdue ? "over" : ""}">${esc(d.dose)}</span>`).join("")}</div></div>`).join("");
+    const ration = due.ration.map((r) => `<span class="tag neutral">${esc(nameOf(r))}</span>`).join("");
+    $("#dueList").innerHTML = `
+      <div class="due-group"><div class="due-title">${icon("syringe")}${esc(T().vaccinesDue)} <span class="count">${kids.length}</span></div>${vac || `<p class="muted small">—</p>`}</div>
+      <div class="due-group"><div class="due-title">${icon("bowl")}${esc(T().rationDue)} <span class="count">${due.ration.length}</span></div><div class="ration-chips">${ration || "—"}</div></div>`;
   }
 
   // ---------- beneficiaries ----------
-  let people = [];
+  let people = [], typeFilter = "";
   async function loadPeople() {
     try { people = await api("/api/beneficiaries"); } catch { /* offline */ }
     renderPeople();
   }
   function renderPeople() {
     const q = $("#searchInput").value.trim().toLowerCase();
-    const list = people.filter((b) => !q || [b.name, b.name_local, b.guardian, b.guardian_local].some((x) => (x || "").toLowerCase().includes(q)));
-    $("#peopleList").innerHTML = list.map((b) => `<button class="person" data-id="${b.id}">
-      <div class="top"><b>${esc(nameOf(b))}</b>${b.last_weight ? flagChip(b.type === "child" ? b.last_weight.growth_flag : null) : ""}</div>
-      <div class="sub">${esc(T()[b.type])}${b.type === "child" ? " · " + esc(ageText(b.age_months)) : ""}${b.guardian ? " · " + esc(guardianOf(b)) : ""} · ${esc(b.centre)}
-      ${b.last_weight ? " · " + esc(T().lastWeight) + " " + esc(b.last_weight.weight_kg) + " kg" : ""}</div></button>`).join("");
+    const list = people.filter((b) => (!typeFilter || b.type === typeFilter)
+      && (!q || [b.name, b.name_local, b.guardian, b.guardian_local].some((x) => (x || "").toLowerCase().includes(q))));
+    $("#peopleCount").textContent = `${people.length} ${T().kBenef} · Kendra 1 & 2`;
+    $("#peopleList").innerHTML = list.length ? list.map((b) => `<button class="person" data-id="${b.id}">
+      ${avatar(b)}
+      <div class="info"><b>${esc(nameOf(b))}</b>
+        <span>${esc(T()[b.type])}${b.type === "child" ? " · " + esc(ageText(b.age_months)) : ""}${b.guardian ? " · " + esc(guardianOf(b)) : ""}</span>
+        <span>${icon("pin", "xs")} ${esc(b.centre)}</span></div>
+      <div class="end">${b.type === "child" && b.last_weight ? flagChip(b.last_weight.growth_flag) : ""}
+        ${b.last_weight ? `<small>${esc(b.last_weight.weight_kg)} kg</small>` : ""}</div></button>`).join("")
+      : `<div class="empty">${esc(T().noResults)}</div>`;
   }
   $("#searchInput").addEventListener("input", renderPeople);
+  $("#typeFilter").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    typeFilter = b.dataset.type;
+    $$("#typeFilter button").forEach((x) => x.classList.toggle("on", x === b));
+    renderPeople();
+  });
+
+  function trendSvg(points) {
+    if (points.length < 2) return "";
+    const W = 520, H = 170, P = { l: 34, r: 16, t: 14, b: 24 };
+    const ws = points.map((p) => p.w), lo = Math.floor(Math.min(...ws) - 0.5), hi = Math.ceil(Math.max(...ws) + 0.5);
+    const x = (i) => P.l + (i / (points.length - 1)) * (W - P.l - P.r);
+    const y = (w) => P.t + (1 - (w - lo) / (hi - lo || 1)) * (H - P.t - P.b);
+    const line = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.w).toFixed(1)}`).join(" ");
+    const area = `${line} L${x(points.length - 1).toFixed(1)},${H - P.b} L${x(0).toFixed(1)},${H - P.b} Z`;
+    const colour = { normal: "var(--ok)", moderate: "#e9a23b", severe: "var(--bad)" };
+    const grid = [lo, (lo + hi) / 2, hi].map((g) => `<line class="grid" x1="${P.l}" x2="${W - P.r}" y1="${y(g)}" y2="${y(g)}"/><text x="${P.l - 6}" y="${y(g) + 4}" text-anchor="end">${+g.toFixed(1)}</text>`).join("");
+    const dots = points.map((p, i) => `<circle class="dot" cx="${x(i)}" cy="${y(p.w)}" r="5" fill="${colour[p.flag] || "var(--brand)"}"/>
+      <text x="${x(i)}" y="${H - 6}" text-anchor="middle">${fmtDate(p.d, false).replace(/\s?\d{4}$/, "")}</text>`).join("");
+    return `<svg class="trend" viewBox="0 0 ${W} ${H}" style="stroke:none">${grid}<path class="area" d="${area}"/><path class="line" d="${line}"/>${dots}</svg>`;
+  }
+
   $("#peopleList").addEventListener("click", async (e) => {
     const btn = e.target.closest(".person"); if (!btn) return;
     const b = await api(`/api/beneficiaries/${btn.dataset.id}`);
     const out = ((await dbAll("outbox")) || []).filter((o) => o.beneficiary_id === b.id);
     const rows = [...out.map((o) => ({ recorded_at: o.recorded_at, weight_kg: o.fields.weight_kg, vaccines: o.fields.vaccines_given || [], pending: true })), ...b.history];
-    const d = $("#personDetail");
-    d.innerHTML = `<h3>${esc(nameOf(b))} <span class="muted small">${esc(T()[b.type])}</span></h3>
-      <p class="small">${b.guardian ? esc(T().guardian) + ": " + esc(guardianOf(b)) + " · " : ""}${b.type === "child" ? esc(T().age) + ": " + esc(ageText(b.age_months)) + " · " : ""}${esc(T().centre)}: ${esc(b.centre)}</p>
-      ${b.type === "child" ? `<p class="small"><b>${esc(T().vaccinesGiven)}:</b> ${esc((b.vaccines_given || []).join(", ") || "—")}</p>` : ""}
-      <h3>${esc(T().history)}</h3>
-      <div class="table-wrap"><table><tr><th>${esc(T().date)}</th><th>${esc(T().weight)}</th><th>${esc(T().flag)}</th><th>${esc(T().vaccines)}</th><th>${esc(T().status)}</th></tr>
-      ${rows.map((h) => `<tr><td>${esc((h.recorded_at || "").replace("T", " ").slice(0, 16))}</td><td>${h.weight_kg ?? ""}</td>
-        <td>${b.type === "child" ? flagChip(h.growth_flag, h.z_score) : ""}</td><td>${esc((h.vaccines || []).join(", "))}</td>
-        <td>${h.pending ? `<span class="tag">${esc(T().pendingSync)}</span>` : "✓ " + esc(T().synced)}</td></tr>`).join("")}</table></div>`;
-    d.classList.remove("hidden");
-    d.scrollIntoView({ behavior: "smooth" });
+    const pts = b.history.filter((h) => h.weight_kg != null).slice().reverse().map((h) => ({ w: Number(h.weight_kg), d: h.recorded_at, flag: h.growth_flag }));
+    const last = b.history.find((h) => h.weight_kg != null);
+    const facts = [];
+    if (b.type === "child") facts.push(["calendar", T().age, esc(ageText(b.age_months))]);
+    if (last) facts.push(["scale", T().lastWeight, `${esc(last.weight_kg)} kg`]);
+    facts.push(["pin", T().centre, esc(b.centre)]);
+    $("#personDetail").innerHTML = `
+      <div class="sheet-head">${avatar(b, true)}
+        <div class="who"><b>${esc(nameOf(b))}</b><span>${esc(T()[b.type])}${b.guardian ? " · " + esc(T().guardian) + ": " + esc(guardianOf(b)) : ""}</span></div>
+        <button class="icon-btn" id="closeSheet" aria-label="${esc(T().close)}">${icon("x")}</button>
+      </div>
+      <div class="sheet-body">
+        <div class="facts">${facts.map(([ic, k, v]) => `<div class="fact"><small>${icon(ic)}${esc(k)}</small><b>${v}</b></div>`).join("")}</div>
+        ${b.type === "child" && last && last.growth_flag ? `<div>${flagChip(last.growth_flag, last.z_score)}</div>` : ""}
+        ${pts.length >= 2 ? `<div><h4>${esc(T().weightTrend)}</h4>${trendSvg(pts)}</div>` : ""}
+        ${b.type === "child" ? `<div><h4>${esc(T().vaccinesGiven)}</h4><div class="dose-chips">${(b.vaccines_given || []).map((v) => `<span class="tag ok">${esc(v)}</span>`).join("") || "—"}</div></div>` : ""}
+        <div><h4>${esc(T().history)}</h4>
+          <div class="panel flush"><div class="table-wrap"><table><thead><tr><th>${esc(T().date)}</th><th>${esc(T().weight)}</th><th>${esc(T().flag)}</th><th>${esc(T().vaccines)}</th><th>${esc(T().status)}</th></tr></thead><tbody>
+          ${rows.map((h) => `<tr><td>${fmtDate(h.recorded_at)}</td><td class="num">${h.weight_kg != null ? esc(h.weight_kg) + " kg" : ""}</td>
+            <td>${b.type === "child" ? flagChip(h.growth_flag) : ""}</td><td>${esc((h.vaccines || []).join(", "))}</td>
+            <td>${h.pending ? `<span class="tag">${esc(T().pendingSync)}</span>` : `<span class="tag ok">✓ ${esc(T().synced)}</span>`}</td></tr>`).join("")}
+          </tbody></table></div></div></div>
+      </div>`;
+    const sheet = $("#personSheet");
+    sheet.showModal();
+    $("#closeSheet").onclick = () => sheet.close();
   });
+  $("#personSheet").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 
   // ---------- registers ----------
-  let currentReg = "growth";
+  let currentReg = "growth", regRows = [], regCols = [];
   async function loadRegister(kind = currentReg) {
     currentReg = kind;
     $$("#regTabs button").forEach((b) => b.classList.toggle("on", b.dataset.reg === kind));
     let rows = [];
     try { rows = await api(`/api/registers/${kind}`); } catch { /* offline */ }
-    const n = (r) => esc(S.lang === "en" ? r.name : r.name_local || r.name);
-    const d = (s) => esc((s || "").replace("T", " ").slice(0, 16));
+    const n = (r) => `<span class="nm">${esc(S.lang === "en" ? r.name : r.name_local || r.name)}</span>`;
     const t = T();
-    const cols = {
-      growth: [[t.date, (r) => d(r.recorded_at)], [t.navPeople, n], [t.weight, (r) => r.weight_kg], [t.height, (r) => r.height_cm ?? ""], [t.zscore, (r) => r.z_score ?? ""], [t.flag, (r) => flagChip(r.growth_flag)], [t.centre, (r) => esc(r.centre)]],
-      immunisation: [[t.date, (r) => esc(r.given_on)], [t.navPeople, n], [t.vaccines, (r) => esc(r.dose)], [t.guardian, (r) => esc(r.guardian || "")], [t.centre, (r) => esc(r.centre)]],
-      ration: [[t.date, (r) => d(r.recorded_at)], [t.navPeople, n], [t.ration, (r) => (r.ration_given ? "✓" : r.ration_given === 0 ? "✕" : "")], ["→", (r) => esc(r.ration_next_due || "")], [t.centre, (r) => esc(r.centre)]],
-      women: [[t.date, (r) => d(r.recorded_at)], [t.navPeople, n], ["", (r) => esc(t[r.btype])], [t.weight, (r) => r.weight_kg ?? ""], [t.ration, (r) => (r.ration_given ? "✓" : "")]],
-      visits: [[t.date, (r) => d(r.recorded_at)], [t.navPeople, n], [t.weight, (r) => r.weight_kg ?? ""], [t.vaccines, (r) => esc((r.vaccines || []).join(", "))], [t.source, (r) => esc(r.source)], ["", (r) => esc((r.transcript || "").slice(0, 60))]],
+    const src = (r) => `<span class="src ${r.source === "seed" ? "seed" : ""}">${r.source === "seed" ? esc(t.paper) : icon("mic") + esc(r.source)}</span>`;
+    // [header, html cell, plain value for CSV]
+    regCols = {
+      growth: [[t.date, (r) => fmtDate(r.recorded_at), (r) => r.recorded_at], [t.navPeople, n, (r) => r.name], [t.weight, (r) => r.weight_kg != null ? `${r.weight_kg} kg` : "", (r) => r.weight_kg],
+        [t.height, (r) => r.height_cm != null ? `${r.height_cm} cm` : "", (r) => r.height_cm], [t.zscore, (r) => r.z_score ?? "", (r) => r.z_score], [t.flag, (r) => flagChip(r.growth_flag), (r) => r.growth_flag], [t.centre, (r) => esc(r.centre), (r) => r.centre]],
+      immunisation: [[t.date, (r) => fmtDate(r.given_on, false), (r) => r.given_on], [t.navPeople, n, (r) => r.name], [t.vaccines, (r) => `<span class="tag ok">${esc(r.dose)}</span>`, (r) => r.dose],
+        [t.guardian, (r) => esc(r.guardian || ""), (r) => r.guardian], [t.centre, (r) => esc(r.centre), (r) => r.centre]],
+      ration: [[t.date, (r) => fmtDate(r.recorded_at), (r) => r.recorded_at], [t.navPeople, n, (r) => r.name],
+        [t.ration, (r) => (r.ration_given ? `<span class="tag ok">✓</span>` : r.ration_given === 0 ? `<span class="tag over">✕</span>` : ""), (r) => r.ration_given],
+        [t.nextDue, (r) => fmtDate(r.ration_next_due, false), (r) => r.ration_next_due], [t.centre, (r) => esc(r.centre), (r) => r.centre]],
+      women: [[t.date, (r) => fmtDate(r.recorded_at), (r) => r.recorded_at], [t.navPeople, n, (r) => r.name], [t.type, (r) => esc(t[r.btype]), (r) => r.btype],
+        [t.weight, (r) => r.weight_kg != null ? `${r.weight_kg} kg` : "", (r) => r.weight_kg], [t.ration, (r) => (r.ration_given ? `<span class="tag ok">✓</span>` : ""), (r) => r.ration_given]],
+      visits: [[t.date, (r) => fmtDate(r.recorded_at), (r) => r.recorded_at], [t.navPeople, n, (r) => r.name], [t.weight, (r) => r.weight_kg != null ? `${r.weight_kg} kg` : "", (r) => r.weight_kg],
+        [t.vaccines, (r) => esc((r.vaccines || []).join(", ")), (r) => (r.vaccines || []).join(" ")], [t.source, src, (r) => r.source],
+        [t.said, (r) => `<span class="q" title="${esc(r.transcript || "")}">${esc(r.transcript || "")}</span>`, (r) => r.transcript]],
     }[kind];
-    $("#regTable").innerHTML = `<tr>${cols.map(([h]) => `<th>${esc(h)}</th>`).join("")}</tr>` +
-      rows.map((r) => `<tr>${cols.map(([, f]) => `<td>${f(r)}</td>`).join("")}</tr>`).join("");
+    regRows = rows;
+    $("#regCount").textContent = `${rows.length} ${t.records}`;
+    $("#regTable").innerHTML = `<thead><tr>${regCols.map(([h]) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>` +
+      (rows.length ? rows.map((r) => `<tr>${regCols.map(([, f]) => `<td>${f(r)}</td>`).join("")}</tr>`).join("")
+        : `<tr><td colspan="${regCols.length}" class="empty">${esc(t.noResults)}</td></tr>`) + "</tbody>";
   }
   $("#regTabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) loadRegister(b.dataset.reg); });
+  $("#exportCsv").addEventListener("click", () => {
+    const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csv = [regCols.map(([h]) => cell(h)).join(","), ...regRows.map((r) => regCols.map(([, , p]) => cell(p(r))).join(","))].join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+    a.download = `bolvaani-${currentReg}-${localIso().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
 
   // ---------- supervisor ----------
   async function loadDashboard() {
     let d; try { d = await api("/api/dashboard"); } catch { return; }
     const t = T();
     const out = ((await dbAll("outbox")) || []).length;
-    const k = [[d.beneficiaries, t.kBenef], [d.flagged.length, t.kFlag], [d.overdue_vaccines.length, t.kOverdue],
-      [d.ration_pending, t.kRation], [d.voice_entries, t.kVoice], [d.same_day_rate == null ? "—" : Math.round(d.same_day_rate * 100) + "%", t.kSameDay],
-      [out, t.pendingSync]];
-    $("#kpis").innerHTML = k.map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+    const k = [["users", d.beneficiaries, t.kBenef, "tone-brand"], ["alert", d.flagged.length, t.kFlag, "tone-warn"], ["syringe", d.overdue_vaccines.length, t.kOverdue, "tone-bad"],
+      ["bowl", d.ration_pending, t.kRation, "tone-info"], ["mic", d.voice_entries, t.kVoice, "tone-brand"],
+      ["check", d.same_day_rate == null ? "—" : Math.round(d.same_day_rate * 100) + "%", t.kSameDay, "tone-ok"], ["cloud", out, t.pendingSync, "tone-info"]];
+    $("#kpis").innerHTML = k.map(([ic, v, l, tone]) => `<div class="kpi ${tone}"><div class="ic">${icon(ic)}</div><div><b>${esc(v)}</b><span>${esc(l)}</span></div></div>`).join("");
+
+    const colours = ["var(--c1)", "var(--c2)"];
+    $("#chartLegend").innerHTML = d.centres.map((c, i) => `<span><i style="background:${colours[i % 2]}"></i>${esc(c)}</span>`).join("");
     const max = Math.max(1, ...Object.values(d.entries_per_day).flat());
-    $("#perDay").innerHTML = `<div class="bars">${d.centres.map((c) => `<div class="bar-row"><span class="lbl">${esc(c)}</span>
-      <div class="bar-cols">${d.entries_per_day[c].map((n, i) => `<div title="${esc(d.days[i])}: ${n}" style="height:${Math.max(3, (n / max) * 100)}%"><span>${n || ""}</span></div>`).join("")}</div></div>`).join("")}</div>`;
-    $("#flagTable").innerHTML = `<table><tr><th>${esc(t.navPeople)}</th><th>${esc(t.weight)}</th><th>${esc(t.zscore)}</th><th>${esc(t.flag)}</th><th>${esc(t.date)}</th><th>${esc(t.centre)}</th></tr>
-      ${d.flagged.map((f) => `<tr><td>${esc(S.lang === "en" ? f.name : f.name_local || f.name)}</td><td>${f.weight_kg} kg</td><td>${f.z_score}</td><td>${flagChip(f.flag)}</td><td>${esc((f.recorded_at || "").slice(0, 10))}</td><td>${esc(f.centre)}</td></tr>`).join("")}</table>`;
-    $("#overdueTable").innerHTML = `<table><tr><th>${esc(t.navPeople)}</th><th>${esc(t.vaccines)}</th><th>${esc(t.date)}</th></tr>
-      ${d.overdue_vaccines.map((v) => `<tr><td>${esc(S.lang === "en" ? v.name : v.name_local || v.name)}</td><td>${esc(v.dose)}</td><td>${esc(v.due)}</td></tr>`).join("")}</table>`;
+    $("#perDay").innerHTML = `<div class="chart">${d.days.map((day, i) => `<div class="day ${i === d.days.length - 1 ? "today" : ""}">
+      <div class="cols">${d.centres.map((c, ci) => { const n = d.entries_per_day[c][i]; return `<div class="col" title="${esc(c)} · ${esc(day)}: ${n}" style="height:${Math.max(2, (n / max) * 100)}%;background:${colours[ci % 2]}"><span>${n || ""}</span></div>`; }).join("")}</div>
+      <span class="lbl">${i === d.days.length - 1 ? esc(t.today) : esc(new Date(day + "T00:00:00").toLocaleDateString(locale(), { weekday: "short", day: "numeric" }))}</span></div>`).join("")}</div>`;
+
+    const nm = (f) => esc(S.lang === "en" ? f.name : f.name_local || f.name);
+    $("#flagTable").innerHTML = d.flagged.length ? `<ul class="list">${d.flagged.map((f) => `<li>
+      <div style="display:flex;gap:10px;align-items:center;min-width:0">${avatar({ ...f, type: "child" })}<div><b>${nm(f)}</b><div class="muted small">${esc(f.weight_kg)} kg · z ${esc(f.z_score)} · ${fmtDate(f.recorded_at, false)} · ${esc(f.centre)}</div></div></div>
+      ${flagChip(f.flag)}</li>`).join("")}</ul>` : `<p class="muted">—</p>`;
+    const od = {};
+    for (const v of d.overdue_vaccines) (od[v.beneficiary_id ?? v.name] ||= { v, doses: [] }).doses.push(v);
+    $("#overdueTable").innerHTML = d.overdue_vaccines.length ? `<ul class="list">${Object.values(od).map(({ v, doses }) => `<li>
+      <div style="display:flex;gap:10px;align-items:center;min-width:0">${avatar({ ...v, type: "child" })}<div><b>${nm(v)}</b><div class="muted small">${esc(t.dueSince)} ${fmtDate(doses[0].due, false)}</div></div></div>
+      <span class="doses">${doses.map((x) => `<span class="tag over">${esc(x.dose)}</span>`).join(" ")}</span></li>`).join("")}</ul>` : `<p class="muted">—</p>`;
   }
 
   // ---------- navigation, consent, settings ----------
   function show(view) {
     $$(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${view}`));
-    $$(".tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.view === view));
+    $$("[data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === view));
     if (view === "people") loadPeople();
     if (view === "registers") loadRegister();
     if (view === "supervisor") loadDashboard();
-    if (view === "home") refreshDue();
+    if (view === "home") refreshHome();
     window.scrollTo(0, 0);
   }
-  $$(".tabbar button").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
+  $$("[data-view]").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
 
   const consented = () => store.get("bv_consent", "") === "1";
   function showConsent() { const d = $("#consent"); if (!d.open) d.showModal(); }
   $("#consentOk").addEventListener("click", () => { store.set("bv_consent", "1"); $("#consent").close(); });
+  $("#consent").addEventListener("cancel", (e) => e.preventDefault());
 
-  $("#langSelect").addEventListener("change", (e) => {
+  $$(".langSelect").forEach((sel) => sel.addEventListener("change", (e) => {
     S.lang = e.target.value; store.set("bv_lang", S.lang);
-    applyI18n(); resetConvo(); setReply("");
+    applyI18n(); resetConvo(); clearThread();
     const active = ($(".view.active") || {}).id || "view-home";
     show(active.replace("view-", ""));
-  });
-  $("#settingsBtn").addEventListener("click", () => $("#settings").showModal());
+  }));
+  $$(".settingsBtn").forEach((b) => b.addEventListener("click", () => $("#settings").showModal()));
   $("#closeSettings").addEventListener("click", () => $("#settings").close());
   $("#deleteLocal").addEventListener("click", async () => {
     if (!confirm(T().deleteLocal + "?")) return;
@@ -554,7 +705,13 @@
   });
   $("#resetDemo").addEventListener("click", async () => {
     if (!confirm(T().resetDemo + "?")) return;
-    try { await api("/api/reset", {}); toast(T().resetDone); refreshDue(); } catch { toast(T().offline); }
+    try {
+      await api("/api/reset", {}); toast(T().resetDone);
+      resetConvo(); clearThread();
+      const active = ($(".view.active") || {}).id || "view-home";
+      show(active.replace("view-", ""));
+      $("#settings").close();
+    } catch { toast(T().offline); }
   });
 
   let toastTimer;
@@ -571,7 +728,7 @@
     await openDb();
     try { S.config = await api("/api/config"); } catch { /* offline */ }
     applyI18n();
-    refreshDue();
+    refreshHome();
     syncOutbox();
     setInterval(syncOutbox, 20000);
     if (!consented()) showConsent();

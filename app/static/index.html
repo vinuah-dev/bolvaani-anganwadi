@@ -3,129 +3,243 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f6b5c">
+  <meta name="theme-color" content="#0b5d4f">
   <title>BolVaani Anganwadi</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <img src="/icon.svg" alt="" width="34" height="34">
-      <div>
-        <h1 data-t="title">BolVaani Anganwadi</h1>
-        <p class="tagline" data-t="tagline"></p>
+  <!-- Icon sprite (stroke icons, 24x24) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 10.5 12 4l8.5 6.5V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1z"/></symbol>
+      <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c2 .7 3.2 2.4 3.6 5.2"/></symbol>
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19v15H5.5A1.5 1.5 0 0 0 4 19.5z"/><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H19v-3M8 7.5h7M8 11h5"/></symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3.5 3.5v17h17"/><path d="M8 16v-4M12.5 16V8M17 16v-6.5"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
+      <symbol id="i-syringe" viewBox="0 0 24 24"><path d="m18 2 4 4M17 7l3-3M19 9 8.7 19.3a2 2 0 0 1-2.8 0l-1.2-1.2a2 2 0 0 1 0-2.8L15 5M9 11l4 4M5 19l-3 3M14 4l6 6"/></symbol>
+      <symbol id="i-bowl" viewBox="0 0 24 24"><path d="M3 11h18a9 9 0 0 1-18 0zM7 21h10M12 3c-1 1.2-1 2.4 0 3.5s1 2.3 0 3.5M8 5c-.7.9-.7 1.8 0 2.7M16 5c.7.9.7 1.8 0 2.7"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4.5M12 17h.01"/></symbol>
+      <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.6a10 10 0 0 1 14 0M8.5 16.3a5 5 0 0 1 7 0M12 20h.01"/></symbol>
+      <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M3 3l18 18M8.5 16.3a5 5 0 0 1 7 0M5 12.6a10 10 0 0 1 4.2-2.4M14.8 10.2A10 10 0 0 1 19 12.6M2 8.8a15 15 0 0 1 4.2-2.7M10.7 5.1A15 15 0 0 1 22 8.8M12 20h.01"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5v11.5M7 10.5l5 5 5-5M4.5 20.5h15"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></symbol>
+      <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 9.5a4.5 4.5 0 0 1-.5 9z"/><path d="M12 11v5M9.5 13.5 12 11l2.5 2.5"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+      <symbol id="i-scale" viewBox="0 0 24 24"><path d="M5 20.5h14a1.5 1.5 0 0 0 1.5-1.7L19 6.5A1.5 1.5 0 0 0 17.5 5h-11A1.5 1.5 0 0 0 5 6.5L3.5 18.8A1.5 1.5 0 0 0 5 20.5z"/><path d="M9 10a3 3 0 0 1 6 0M12 10l1.3-1.6"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="shell">
+    <!-- Sidebar (desktop) -->
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="/icon.svg" alt="" width="40" height="40">
+        <div>
+          <b data-t="title">BolVaani Anganwadi</b>
+          <small data-t="tagline"></small>
+        </div>
       </div>
+      <nav class="side-nav" aria-label="Main">
+        <button data-view="home" class="on"><svg><use href="#i-mic"/></svg><span data-t="navHome"></span></button>
+        <button data-view="people"><svg><use href="#i-users"/></svg><span data-t="navPeople"></span></button>
+        <button data-view="registers"><svg><use href="#i-book"/></svg><span data-t="navRegisters"></span></button>
+        <button data-view="supervisor"><svg><use href="#i-chart"/></svg><span data-t="navSupervisor"></span></button>
+      </nav>
+      <div class="side-foot">
+        <div class="centre-card">
+          <svg><use href="#i-pin"/></svg>
+          <div><small data-t="yourCentre"></small><b>Kendra 1 – Shivaji Nagar</b></div>
+        </div>
+        <div class="side-controls">
+          <label class="select-wrap"><span class="sr" data-t="language"></span>
+            <select class="langSelect" aria-label="Language">
+              <option value="hi">हिंदी</option><option value="mr">मराठी</option><option value="en">English</option>
+            </select>
+          </label>
+          <button class="icon-btn settingsBtn" aria-label="Settings"><svg><use href="#i-settings"/></svg></button>
+        </div>
+        <span class="netBadge net"></span>
+      </div>
+    </aside>
+
+    <div class="content">
+      <!-- Top bar (mobile) -->
+      <header class="topbar">
+        <div class="brand">
+          <img src="/icon.svg" alt="" width="34" height="34">
+          <div><b data-t="title">BolVaani Anganwadi</b><small data-t="tagline"></small></div>
+        </div>
+        <div class="top-actions">
+          <span class="netBadge net"></span>
+          <select class="langSelect" aria-label="Language">
+            <option value="hi">हिं</option><option value="mr">मरा</option><option value="en">EN</option>
+          </select>
+          <button class="icon-btn settingsBtn" aria-label="Settings"><svg><use href="#i-settings"/></svg></button>
+        </div>
+      </header>
+
+      <main>
+        <!-- SPEAK -->
+        <section id="view-home" class="view active">
+          <div class="page-head">
+            <div>
+              <p class="eyebrow" id="todayLabel"></p>
+              <h1 data-t="greeting"></h1>
+              <p class="lead" data-t="greetingSub"></p>
+            </div>
+          </div>
+
+          <div class="home-grid">
+            <div class="console panel">
+              <div class="mic-stage" id="micStage">
+                <div class="rings" aria-hidden="true"><i></i><i></i><i></i></div>
+                <button id="micBtn" class="mic" aria-label="Hold to speak"><svg><use href="#i-mic"/></svg></button>
+              </div>
+              <div class="mic-status">
+                <span id="micHint" class="status-pill" data-t="holdToSpeak"></span>
+                <div class="wave" id="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                <p id="transcript" class="transcript"></p>
+              </div>
+
+              <div id="thread" class="thread" role="log" aria-live="polite">
+                <div class="thread-empty" id="threadEmpty">
+                  <svg><use href="#i-spark"/></svg>
+                  <p data-t="example"></p>
+                </div>
+              </div>
+
+              <div id="card" class="confirm hidden"></div>
+              <div id="choices" class="choices hidden"></div>
+
+              <form id="typeForm" class="type-form">
+                <input id="typeInput" autocomplete="off" data-tp="typeInstead">
+                <button type="submit" class="btn primary"><span data-t="send"></span></button>
+              </form>
+              <div class="quick">
+                <button class="chip" data-ask="askDueSpoken"><svg><use href="#i-syringe"/></svg><span data-t="askDue"></span></button>
+                <button class="chip" data-ask="askFlagsSpoken"><svg><use href="#i-scale"/></svg><span data-t="askFlags"></span></button>
+              </div>
+            </div>
+
+            <div class="side-col">
+              <div class="mini-kpis" id="todayKpis"></div>
+
+              <div id="offlineBox" class="panel hidden">
+                <div class="panel-head"><h3><svg><use href="#i-wifi-off"/></svg><span data-t="recordings"></span></h3></div>
+                <p class="muted small" data-t="recordingsHelp"></p>
+                <ul id="recList" class="list"></ul>
+              </div>
+              <div id="outboxBox" class="panel hidden">
+                <div class="panel-head"><h3><svg><use href="#i-cloud"/></svg><span data-t="outbox"></span></h3><span id="outboxCount" class="count warn"></span></div>
+                <ul id="outboxList" class="list"></ul>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head"><h3><svg><use href="#i-calendar"/></svg><span data-t="dueThisWeek"></span></h3></div>
+                <div id="dueList"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- BENEFICIARIES -->
+        <section id="view-people" class="view">
+          <div class="page-head">
+            <div><h1 data-t="navPeople"></h1><p class="lead" id="peopleCount"></p></div>
+          </div>
+          <div class="toolbar">
+            <div class="search">
+              <svg><use href="#i-search"/></svg>
+              <input id="searchInput" data-tp="search" autocomplete="off">
+              <button id="searchMic" class="icon-btn ghost" aria-label="Voice search"><svg><use href="#i-mic"/></svg></button>
+            </div>
+            <div class="seg" id="typeFilter">
+              <button data-type="" class="on" data-t="all"></button>
+              <button data-type="child" data-t="child"></button>
+              <button data-type="pregnant" data-t="pregnant"></button>
+              <button data-type="lactating" data-t="lactating"></button>
+            </div>
+          </div>
+          <div id="peopleList" class="people"></div>
+        </section>
+
+        <!-- REGISTERS -->
+        <section id="view-registers" class="view">
+          <div class="page-head">
+            <div><h1 data-t="navRegisters"></h1><p class="lead" data-t="registersSub"></p></div>
+            <button class="btn" id="exportCsv"><svg><use href="#i-download"/></svg><span data-t="exportCsv"></span></button>
+          </div>
+          <div class="seg scroll" id="regTabs">
+            <button data-reg="growth" data-t="rGrowth" class="on"></button>
+            <button data-reg="immunisation" data-t="rImm"></button>
+            <button data-reg="ration" data-t="rRation"></button>
+            <button data-reg="women" data-t="rWomen"></button>
+            <button data-reg="visits" data-t="rVisits"></button>
+          </div>
+          <div class="panel flush">
+            <div class="table-meta"><span id="regCount"></span></div>
+            <div class="table-wrap"><table id="regTable"></table></div>
+          </div>
+        </section>
+
+        <!-- SUPERVISOR -->
+        <section id="view-supervisor" class="view">
+          <div class="page-head">
+            <div><h1 data-t="navSupervisor"></h1><p class="lead" data-t="supSub"></p></div>
+            <span class="pill"><svg><use href="#i-shield"/></svg><span data-t="readOnly"></span></span>
+          </div>
+          <div id="kpis" class="kpis"></div>
+          <div class="sup-grid">
+            <div class="panel wide"><div class="panel-head"><h3 data-t="entriesPerDay"></h3><div class="legend" id="chartLegend"></div></div><div id="perDay"></div></div>
+            <div class="panel"><div class="panel-head"><h3><svg><use href="#i-alert"/></svg><span data-t="flaggedList"></span></h3></div><p class="note" data-t="flagNote"></p><div id="flagTable"></div></div>
+            <div class="panel"><div class="panel-head"><h3><svg><use href="#i-syringe"/></svg><span data-t="overdueList"></span></h3></div><div id="overdueTable"></div></div>
+          </div>
+        </section>
+      </main>
     </div>
-    <div class="top-actions">
-      <span id="netBadge" class="badge"></span>
-      <select id="langSelect" aria-label="Language">
-        <option value="hi">हिंदी</option>
-        <option value="mr">मराठी</option>
-        <option value="en">English</option>
-      </select>
-      <button id="settingsBtn" class="icon-btn" aria-label="Settings">⚙</button>
-    </div>
-  </header>
+  </div>
 
-  <main>
-    <!-- SPEAK -->
-    <section id="view-home" class="view active">
-      <div class="mic-zone">
-        <button id="micBtn" class="mic" aria-label="Hold to speak">
-          <svg viewBox="0 0 24 24" width="56" height="56" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
-        </button>
-        <p id="micHint" class="mic-hint" data-t="holdToSpeak"></p>
-        <div class="meter" aria-hidden="true"><div id="meterBar"></div></div>
-        <p id="transcript" class="transcript"></p>
-      </div>
-
-      <div id="reply" class="reply hidden" role="status" aria-live="polite"></div>
-
-      <div id="card" class="card confirm hidden"></div>
-      <div id="choices" class="choices hidden"></div>
-
-      <form id="typeForm" class="type-form">
-        <input id="typeInput" autocomplete="off" data-tp="typeInstead">
-        <button type="submit" data-t="send"></button>
-      </form>
-      <p class="example" data-t="example"></p>
-
-      <div class="quick">
-        <button class="chip" data-ask="askDueSpoken" data-t="askDue"></button>
-        <button class="chip" data-ask="askFlagsSpoken" data-t="askFlags"></button>
-      </div>
-
-      <div id="offlineBox" class="card hidden">
-        <h3 data-t="recordings"></h3>
-        <p class="muted" data-t="recordingsHelp"></p>
-        <ul id="recList" class="plain"></ul>
-      </div>
-      <div id="outboxBox" class="card hidden">
-        <h3><span data-t="outbox"></span> <span id="outboxCount" class="badge warn"></span></h3>
-        <ul id="outboxList" class="plain"></ul>
-      </div>
-
-      <div class="card">
-        <h3 data-t="dueThisWeek"></h3>
-        <div id="dueList"></div>
-      </div>
-    </section>
-
-    <!-- BENEFICIARIES -->
-    <section id="view-people" class="view">
-      <div class="search-row">
-        <input id="searchInput" data-tp="search" autocomplete="off">
-        <button id="searchMic" class="icon-btn" aria-label="Voice search">🎙</button>
-      </div>
-      <div id="peopleList" class="people"></div>
-      <div id="personDetail" class="card hidden"></div>
-    </section>
-
-    <!-- REGISTERS -->
-    <section id="view-registers" class="view">
-      <div class="seg" id="regTabs">
-        <button data-reg="growth" data-t="rGrowth" class="on"></button>
-        <button data-reg="immunisation" data-t="rImm"></button>
-        <button data-reg="ration" data-t="rRation"></button>
-        <button data-reg="women" data-t="rWomen"></button>
-        <button data-reg="visits" data-t="rVisits"></button>
-      </div>
-      <div class="table-wrap"><table id="regTable"></table></div>
-    </section>
-
-    <!-- SUPERVISOR -->
-    <section id="view-supervisor" class="view">
-      <p class="pill" data-t="readOnly"></p>
-      <div id="kpis" class="kpis"></div>
-      <div class="card"><h3 data-t="entriesPerDay"></h3><div id="perDay"></div></div>
-      <div class="card"><h3 data-t="flaggedList"></h3><p class="muted small" data-t="flagNote"></p><div id="flagTable" class="table-wrap"></div></div>
-      <div class="card"><h3 data-t="overdueList"></h3><div id="overdueTable" class="table-wrap"></div></div>
-    </section>
-  </main>
-
-  <nav class="tabbar">
-    <button data-view="home" class="on"><span>🎙</span><b data-t="navHome"></b></button>
-    <button data-view="people"><span>👶</span><b data-t="navPeople"></b></button>
-    <button data-view="registers"><span>📒</span><b data-t="navRegisters"></b></button>
-    <button data-view="supervisor"><span>📊</span><b data-t="navSupervisor"></b></button>
+  <nav class="tabbar" aria-label="Main">
+    <button data-view="home" class="on"><svg><use href="#i-mic"/></svg><b data-t="navHome"></b></button>
+    <button data-view="people"><svg><use href="#i-users"/></svg><b data-t="navPeople"></b></button>
+    <button data-view="registers"><svg><use href="#i-book"/></svg><b data-t="navRegisters"></b></button>
+    <button data-view="supervisor"><svg><use href="#i-chart"/></svg><b data-t="navSupervisor"></b></button>
   </nav>
 
-  <dialog id="consent">
-    <h2 data-t="consentTitle"></h2>
-    <p data-t="consentBody"></p>
-    <p class="muted small" id="engineNote"></p>
-    <button id="consentOk" class="primary" data-t="consentAgree"></button>
+  <dialog id="personSheet" class="sheet">
+    <div id="personDetail"></div>
   </dialog>
 
-  <dialog id="settings">
+  <dialog id="consent" class="modal">
+    <div class="modal-icon"><svg><use href="#i-shield"/></svg></div>
+    <h2 data-t="consentTitle"></h2>
+    <p data-t="consentBody"></p>
+    <p class="engine" id="engineNote"></p>
+    <button id="consentOk" class="btn primary block" data-t="consentAgree"></button>
+  </dialog>
+
+  <dialog id="settings" class="modal">
+    <div class="modal-icon"><svg><use href="#i-settings"/></svg></div>
     <h2 data-t="settings"></h2>
-    <p class="muted small" id="engineNote2"></p>
+    <p class="engine" id="engineNote2"></p>
     <p class="muted small" data-t="syntheticNote"></p>
-    <button id="deleteLocal" class="danger" data-t="deleteLocal"></button>
-    <button id="resetDemo" data-t="resetDemo"></button>
-    <button id="closeSettings" class="primary">OK</button>
+    <button id="resetDemo" class="btn block"><svg><use href="#i-spark"/></svg><span data-t="resetDemo"></span></button>
+    <button id="deleteLocal" class="btn block danger"><svg><use href="#i-trash"/></svg><span data-t="deleteLocal"></span></button>
+    <button id="closeSettings" class="btn primary block">OK</button>
   </dialog>
 
   <div id="toast" class="toast hidden"></div>
